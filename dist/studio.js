@@ -46,7 +46,7 @@ function rebuild() {
   spacing=4.4*Math.sqrt(80/densityPercent);
   const columns=Math.max(1,Math.floor(width/spacing)), rows=Math.max(1,Math.floor(height/(spacing*1.37)));
   sample.width=columns; sample.height=rows;
-  const scale=Math.min(width/source.width,height/source.height)*(sampleMode?.88:.9);
+  const scale=Math.min(width/source.width,height/source.height)*(sampleMode?.96:1);
   const w=source.width*scale/width*columns, h=source.height*scale/height*rows;
   sampler.imageSmoothingQuality='high';
   sampler.drawImage(source,(columns-w)/2,(rows-h)/2,w,h);
@@ -129,7 +129,7 @@ async function loadImage(file){
   const id=++uploadId, url=URL.createObjectURL(file), img=new Image();
   try{
     img.src=url; await img.decode(); if(id!==uploadId)return;
-    source=img; sampleMode=false; rebuild(); $('#source').textContent=file.name;
+    source=img; sampleMode=false; $('figure').style.setProperty('--aspect',img.naturalWidth/img.naturalHeight); rebuild(); $('#source').textContent=file.name;
     $('#message').textContent='Image loaded. Choose another anytime.';
   }catch{if(id===uploadId)$('#message').textContent='Could not read this image. Try a PNG, JPEG, or WebP file.';}
   finally{URL.revokeObjectURL(url);}
@@ -142,6 +142,61 @@ stage.ondragleave=()=>stage.classList.remove('drag');
 stage.ondrop=e=>{e.preventDefault();stage.classList.remove('drag');loadImage(e.dataTransfer.files[0]);};
 $('#chars').oninput=rebuild;
 $('#detail').oninput=e=>{$('#density').textContent=e.target.value;rebuild();};
+$('figure').style.setProperty('--aspect',source.width/source.height);
+
+const viewer=$('#viewer'), viewport=$('#viewport'), expanded=$('#expanded');
+let zoom=1, drag=null, nativeActive=false;
+function sizeViewer(nextZoom=zoom) {
+  if(!viewer.open) return;
+  const oldRect=expanded.getBoundingClientRect(), bounds=viewport.getBoundingClientRect();
+  const centerX=(bounds.left+viewport.clientWidth/2-oldRect.left)/Math.max(1,oldRect.width);
+  const centerY=(bounds.top+viewport.clientHeight/2-oldRect.top)/Math.max(1,oldRect.height);
+  zoom=Math.min(8,Math.max(1,nextZoom));
+  const scale=Math.min(viewport.clientWidth/expanded.width,viewport.clientHeight/expanded.height)*zoom;
+  expanded.style.width=expanded.width*scale+'px';
+  expanded.style.height=expanded.height*scale+'px';
+  expanded.style.marginTop=Math.max(0,(viewport.clientHeight-expanded.height*scale)/2)+'px';
+  viewport.scrollLeft=centerX*expanded.clientWidth-viewport.clientWidth/2;
+  viewport.scrollTop=centerY*expanded.clientHeight-viewport.clientHeight/2;
+  $('#zoomLevel').textContent=Math.round(zoom*100)+'%';
+  $('#smaller').disabled=zoom===1; $('#larger').disabled=zoom===8;
+  viewport.classList.toggle('zoomed',zoom>1);
+}
+$('#expand').onclick=async()=>{
+  release();
+  expanded.width=resting.width; expanded.height=resting.height;
+  expanded.getContext('2d').drawImage(resting,0,0);
+  viewer.showModal(); sizeViewer(1);
+  if(document.fullscreenEnabled && !document.fullscreenElement){
+    try { await document.documentElement.requestFullscreen(); }
+    catch { /* The dialog already fills the browser viewport. */ }
+  }
+};
+$('#fit').onclick=()=>sizeViewer(1);
+$('#larger').onclick=()=>sizeViewer(zoom*2);
+$('#smaller').onclick=()=>sizeViewer(zoom/2);
+$('#closeViewer').onclick=()=>viewer.close();
+viewer.onclose=()=>{
+  if(nativeActive && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  nativeActive=false; drag=null; viewport.classList.remove('dragging');
+  $('#expand').focus();
+};
+document.addEventListener('fullscreenchange',()=>{
+  if(!viewer.open)return;
+  if(nativeActive && !document.fullscreenElement)viewer.close();
+  nativeActive=!!document.fullscreenElement;
+});
+viewport.onpointerdown=e=>{
+  if(zoom===1 || e.pointerType!=='mouse' || e.button!==0)return;
+  drag={x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
+  viewport.setPointerCapture(e.pointerId);viewport.classList.add('dragging');
+};
+viewport.onpointermove=e=>{
+  if(!drag)return;
+  viewport.scrollTo(drag.left+drag.x-e.clientX,drag.top+drag.y-e.clientY);
+};
+viewport.onlostpointercapture=()=>{drag=null;viewport.classList.remove('dragging');};
+new ResizeObserver(()=>sizeViewer()).observe(viewport);
 new ResizeObserver(rebuild).observe(canvas);
 rebuild();
 
