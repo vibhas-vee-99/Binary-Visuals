@@ -40,8 +40,10 @@ function rebuild() {
   const ratio=Math.min(devicePixelRatio||1,2);
   canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio);
   ctx.setTransform(ratio,0,0,ratio,0,0);
-  // Anchor the new minimum to the original grid at 80%. Density scales by area.
-  spacing=4.4*Math.sqrt(80/Number($('#detail').value));
+  // The visible 1–100 scale spans 120% to 500% of the reference grid density.
+  const level=Number($('#detail').value);
+  const densityPercent=120+(level-1)*(500-120)/99;
+  spacing=4.4*Math.sqrt(80/densityPercent);
   const columns=Math.max(1,Math.floor(width/spacing)), rows=Math.max(1,Math.floor(height/(spacing*1.37)));
   sample.width=columns; sample.height=rows;
   const scale=Math.min(width/source.width,height/source.height)*(sampleMode?.88:.9);
@@ -139,7 +141,7 @@ stage.ondragover=e=>{e.preventDefault();stage.classList.add('drag');};
 stage.ondragleave=()=>stage.classList.remove('drag');
 stage.ondrop=e=>{e.preventDefault();stage.classList.remove('drag');loadImage(e.dataTransfer.files[0]);};
 $('#chars').oninput=rebuild;
-$('#detail').oninput=e=>{$('#density').textContent=e.target.value+'%';rebuild();};
+$('#detail').oninput=e=>{$('#density').textContent=e.target.value;rebuild();};
 new ResizeObserver(rebuild).observe(canvas);
 rebuild();
 
