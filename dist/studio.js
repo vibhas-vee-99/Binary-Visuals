@@ -13,6 +13,11 @@ let sampleMode = true;
 let points = [], width = 0, height = 0, spacing = 6, frame = 0, lastTime = 0, uploadId = 0;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+let inkColor=$('input[name="ink"]:checked').value;
+const motion=$('#motion');
+motion.checked=!reducedMotion.matches;
+let motionTime=0;
+
 function makeKnot() {
   const art = document.createElement('canvas');
   art.width = 800; art.height = 650;
@@ -60,7 +65,7 @@ function rebuild() {
   points=[];
   resting.width=canvas.width; resting.height=canvas.height;
   ink.setTransform(ratio,0,0,ratio,0,0);
-  ink.fillStyle='#fff'; ink.font='600 '+spacing*1.48+'px monospace';
+  ink.fillStyle=inkColor; ink.font='600 '+spacing*1.48+'px monospace';
   ink.textAlign='center'; ink.textBaseline='middle';
   for(let y=0;y<rows && chars.length;y++) for(let x=0;x<columns;x++) {
     const i=y*columns+x, light=luminance[i];
@@ -84,11 +89,35 @@ function draw(time){
   const dt=Math.min(50,time-lastTime); lastTime=time;
   const target=pointer.active?1:0;
   pointer.strength+=(target-pointer.strength)*(1-Math.exp(-Math.max(1,dt)/90));
-  ctx.clearRect(0,0,width,height); ctx.drawImage(resting,0,0,width,height);
-  ctx.fillStyle='#fff'; ctx.font=ink.font;
+  ctx.clearRect(0,0,width,height);
+  if(motion.checked){
+    motionTime+=dt*.001;
+    // Move narrow columns of cached glyphs in a traveling wave.
+    const scale=resting.width/width;
+    const strip=Math.max(1,Math.round(spacing*5*scale));
+    for(let x=0;x<resting.width;x+=strip){
+      const band=Math.min(strip,resting.width-x);
+      const phase=x/scale*.032-motionTime*2.4;
+      const shift=spacing*(1.6*Math.sin(phase)+.7*Math.sin(phase*.55+motionTime));
+      ctx.drawImage(resting,x,0,band,resting.height,x/scale,shift,band/scale,height);
+    }
+  }else{
+    ctx.drawImage(resting,0,0,width,height);
+  }
+  ctx.fillStyle=inkColor; ctx.font=ink.font;
   ctx.textAlign='center'; ctx.textBaseline='middle';
   const radius=Math.min(115,width*.24), phase=reducedMotion.matches?0:time*.004;
-  if(pointer.strength<=.002 && !pointer.active) return;
+  if(pointer.strength>.002 || pointer.active){
+    drawRipple(radius,phase);
+  }
+  if(viewer.open){
+    const large=expanded.getContext('2d');
+    large.clearRect(0,0,expanded.width,expanded.height);
+    large.drawImage(canvas,0,0,expanded.width,expanded.height);
+  }
+  if(motion.checked || (pointer.active && !reducedMotion.matches) || Math.abs(target-pointer.strength)>.002) schedule();
+}
+function drawRipple(radius,phase){
   // Only redraw glyphs around the ripple. The rest of the image stays cached.
   ctx.save();
   ctx.beginPath(); ctx.arc(pointer.x,pointer.y,radius,0,Math.PI*2); ctx.clip();
@@ -103,10 +132,10 @@ function draw(time){
     }
     ctx.fillText(p.char,x,y,spacing*1.25);
   }
-  // Tint even multicolor font glyphs with the same white ink.
+  // Tint even multicolor font glyphs with the selected ink.
   ctx.globalCompositeOperation='source-in'; ctx.fillRect(0,0,width,height); ctx.globalCompositeOperation='source-over';
   ctx.restore();
-  if((pointer.active && !reducedMotion.matches)||Math.abs(target-pointer.strength)>.002) schedule();
+
 }
 function aim(e){
   const rect=canvas.getBoundingClientRect();
@@ -140,6 +169,13 @@ const stage=$('.stage');
 stage.ondragover=e=>{e.preventDefault();stage.classList.add('drag');};
 stage.ondragleave=()=>stage.classList.remove('drag');
 stage.ondrop=e=>{e.preventDefault();stage.classList.remove('drag');loadImage(e.dataTransfer.files[0]);};
+$('.palette').onchange=e=>{
+  inkColor=e.target.value;
+  $('#inkName').textContent=e.target.getAttribute('aria-label');
+  rebuild();
+};
+motion.onchange=schedule;
+reducedMotion.addEventListener('change',e=>{motion.checked=!e.matches;schedule();});
 $('#chars').oninput=rebuild;
 $('#detail').oninput=e=>{$('#density').textContent=e.target.value;rebuild();};
 $('figure').style.setProperty('--aspect',source.width/source.height);
