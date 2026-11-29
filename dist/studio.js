@@ -6,7 +6,6 @@ const sample = document.createElement('canvas');
 const sampler = sample.getContext('2d', {willReadFrequently:true});
 const resting = document.createElement('canvas');
 const ink = resting.getContext('2d');
-const thresholds = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const pointer = {x:0,y:0,active:false,strength:0};
 let source = makeKnot();
 let sampleMode = true;
@@ -29,13 +28,29 @@ function makeKnot() {
     const x=radial*Math.cos(2*t), y=radial*Math.sin(2*t), z=.84*Math.sin(3*t);
     slices.push({x:400+148*(x*.96-y*.27),y:325+148*((y*.96+x*.27)*.78-z*.63),z:(y*.96+x*.27)*.63+z*.78});
   }
-  slices.sort((a,b)=>a.z-b.z);
-  for(const slice of slices) {
-    const {x,y,z}=slice, r=44+z*3;
-    const shade=brush.createRadialGradient(x-r*.32,y-r*.42,1,x,y,r);
-    shade.addColorStop(0,'white'); shade.addColorStop(.52,'#ccc'); shade.addColorStop(.88,'#555'); shade.addColorStop(1,'#222');
-    brush.fillStyle=shade; brush.beginPath(); brush.arc(x,y,r,0,2*Math.PI); brush.fill();
+  // Shade the visible surface of the tube with one consistent light direction.
+  const pixels=brush.createImageData(art.width,art.height);
+  const depth=new Float32Array(art.width*art.height).fill(-Infinity);
+  for(let n=0;n<slices.length;n+=3){
+    const {x,y,z}=slices[n], radius=44+z*3;
+    for(let py=Math.max(0,Math.floor(y-radius));py<=Math.min(art.height-1,y+radius);py++){
+      const ny=(py-y)/radius;
+      const half=radius*Math.sqrt(Math.max(0,1-ny*ny));
+      for(let px=Math.max(0,Math.ceil(x-half));px<=Math.min(art.width-1,x+half);px++){
+        const nx=(px-x)/radius;
+        const nz=Math.sqrt(Math.max(0,1-nx*nx-ny*ny));
+        const surface=z*148+nz*radius, cell=py*art.width+px;
+        if(surface<=depth[cell])continue;
+        depth[cell]=surface;
+        const light=Math.max(0,-.42*nx-.62*ny+.66*nz);
+        const value=255*(.07+.93*light);
+        const i=cell*4;
+        pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=value;
+        pixels.data[i+3]=255;
+      }
+    }
   }
+  brush.putImageData(pixels,0,0);
   return art;
 }
 
@@ -49,7 +64,7 @@ function rebuild() {
   const level=Number($('#detail').value);
   const densityPercent=120+(level-1)*(1000-120)/99;
   spacing=4.4*Math.sqrt(80/densityPercent);
-  const columns=Math.max(1,Math.floor(width/spacing)), rows=Math.max(1,Math.floor(height/(spacing*1.37)));
+  const columns=Math.max(1,Math.floor(width/spacing)), rows=Math.max(1,Math.floor(height/(spacing*1.65)));
   sample.width=columns; sample.height=rows;
   const scale=Math.min(width/source.width,height/source.height)*(sampleMode?.96:1);
   const w=source.width*scale/width*columns, h=source.height*scale/height*rows;
@@ -65,20 +80,22 @@ function rebuild() {
   points=[];
   resting.width=canvas.width; resting.height=canvas.height;
   ink.setTransform(ratio,0,0,ratio,0,0);
-  ink.fillStyle=inkColor; ink.font='600 '+spacing*1.48+'px monospace';
+  ink.fillStyle=inkColor; ink.font='600 '+spacing*1.62+'px monospace';
   ink.textAlign='center'; ink.textBaseline='middle';
   for(let y=0;y<rows && chars.length;y++) for(let x=0;x<columns;x++) {
     const i=y*columns+x, light=luminance[i];
     if(light<=.005) continue;
     const neighbors=(luminance[x>0?i-1:i]+luminance[x+1<columns?i+1:i]+
       luminance[y>0?i-columns:i]+luminance[y+1<rows?i+columns:i])/4;
-    const tone=Math.sqrt(Math.max(0,Math.min(1,light+.85*(light-neighbors))));
-    if(tone<(thresholds[(y%4)*4+x%4]+.5)/16) continue;
+    const tone=Math.max(0,Math.min(1,light+.5*(light-neighbors)));
+    if(tone<.025) continue;
     const char=chars[Math.min(chars.length-1,Math.floor(tone*chars.length))];
     const px=(x+.5)*width/columns, py=(y+.5)*height/rows;
-    points.push({x:px,y:py,char});
+    points.push({x:px,y:py,char,tone});
+    ink.globalAlpha=tone;
     ink.fillText(char,px,py,spacing*1.25);
   }
+  ink.globalAlpha=1;
   ink.globalCompositeOperation='source-in'; ink.fillRect(0,0,width,height);
   ink.globalCompositeOperation='source-over';
   schedule();
@@ -97,8 +114,8 @@ function draw(time){
     const strip=Math.max(1,Math.round(spacing*5*scale));
     for(let x=0;x<resting.width;x+=strip){
       const band=Math.min(strip,resting.width-x);
-      const phase=x/scale*.032-motionTime*2.4;
-      const shift=spacing*(1.6*Math.sin(phase)+.7*Math.sin(phase*.55+motionTime));
+      const phase=x/scale*.018-motionTime*1.65;
+      const shift=spacing*(.52*Math.sin(phase)+.22*Math.sin(phase*.55+motionTime));
       ctx.drawImage(resting,x,0,band,resting.height,x/scale,shift,band/scale,height);
     }
   }else{
@@ -130,9 +147,11 @@ function drawRipple(radius,phase){
       const force=(1-d/radius)**2*(16+10*Math.sin(d*.085-phase))*pointer.strength;
       x+=dx/d*force; y+=dy/d*force;
     }
+    ctx.globalAlpha=p.tone;
     ctx.fillText(p.char,x,y,spacing*1.25);
   }
   // Tint even multicolor font glyphs with the selected ink.
+  ctx.globalAlpha=1;
   ctx.globalCompositeOperation='source-in'; ctx.fillRect(0,0,width,height); ctx.globalCompositeOperation='source-over';
   ctx.restore();
 
