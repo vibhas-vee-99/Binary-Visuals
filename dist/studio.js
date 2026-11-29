@@ -40,9 +40,9 @@ function rebuild() {
   const ratio=Math.min(devicePixelRatio||1,2);
   canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio);
   ctx.setTransform(ratio,0,0,ratio,0,0);
-  // The visible 1–100 scale spans 120% to 500% of the reference grid density.
+  // The visible 1–100 scale spans 120% to 1000% of the reference grid density.
   const level=Number($('#detail').value);
-  const densityPercent=120+(level-1)*(500-120)/99;
+  const densityPercent=120+(level-1)*(1000-120)/99;
   spacing=4.4*Math.sqrt(80/densityPercent);
   const columns=Math.max(1,Math.floor(width/spacing)), rows=Math.max(1,Math.floor(height/(spacing*1.37)));
   sample.width=columns; sample.height=rows;
