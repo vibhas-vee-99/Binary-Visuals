@@ -80,7 +80,7 @@ function rebuild() {
   points=[];
   resting.width=canvas.width; resting.height=canvas.height;
   ink.setTransform(ratio,0,0,ratio,0,0);
-  ink.fillStyle=inkColor; ink.font='600 '+spacing*1.62+'px monospace';
+  ink.fillStyle=inkColor; ink.font='600 '+spacing*1.84+'px monospace';
   ink.textAlign='center'; ink.textBaseline='middle';
   for(let y=0;y<rows && chars.length;y++) for(let x=0;x<columns;x++) {
     const i=y*columns+x, light=luminance[i];
@@ -172,13 +172,14 @@ canvas.onkeydown=e=>{
   pointer.x=Math.max(0,Math.min(width,pointer.x+offsets[e.key][0]));
   pointer.y=Math.max(0,Math.min(height,pointer.y+offsets[e.key][1]));pointer.active=true;schedule();
 };
-async function loadImage(file){
+async function loadImage(file, saveToHistory=true){
   if(!file)return;
   const id=++uploadId, url=URL.createObjectURL(file), img=new Image();
   try{
     img.src=url; await img.decode(); if(id!==uploadId)return;
     source=img; sampleMode=false; $('figure').style.setProperty('--aspect',img.naturalWidth/img.naturalHeight); rebuild(); $('#source').textContent=file.name;
     $('#message').textContent='Image loaded. Choose another anytime.';
+    if(saveToHistory) void rememberImage(file);
   }catch{if(id===uploadId)$('#message').textContent='Could not read this image. Try a PNG, JPEG, or WebP file.';}
   finally{URL.revokeObjectURL(url);}
 }
