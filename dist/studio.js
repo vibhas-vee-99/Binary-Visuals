@@ -4,6 +4,9 @@ const canvas = $('canvas');
 const ctx = canvas.getContext('2d');
 const sample = document.createElement('canvas');
 const sampler = sample.getContext('2d', {willReadFrequently:true});
+const resting = document.createElement('canvas');
+const ink = resting.getContext('2d');
+const thresholds = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const pointer = {x:0,y:0,active:false,strength:0};
 let source = makeKnot();
 let sampleMode = true;
@@ -37,23 +40,40 @@ function rebuild() {
   const ratio=Math.min(devicePixelRatio||1,2);
   canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio);
   ctx.setTransform(ratio,0,0,ratio,0,0);
-  spacing=10.4-Number($('#detail').value)*.075;
+  // Anchor the new minimum to the original grid at 80%. Density scales by area.
+  spacing=4.4*Math.sqrt(80/Number($('#detail').value));
   const columns=Math.max(1,Math.floor(width/spacing)), rows=Math.max(1,Math.floor(height/(spacing*1.37)));
   sample.width=columns; sample.height=rows;
   const scale=Math.min(width/source.width,height/source.height)*(sampleMode?.88:.9);
   const w=source.width*scale/width*columns, h=source.height*scale/height*rows;
+  sampler.imageSmoothingQuality='high';
   sampler.drawImage(source,(columns-w)/2,(rows-h)/2,w,h);
   const data=sampler.getImageData(0,0,columns,rows).data;
   const chars=Array.from($('#chars').value);
-  points=[];
-  for(let y=0;y<rows && chars.length;y++) for(let x=0;x<columns;x++) {
-    const i=(y*columns+x)*4;
-    const light=(data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722)*data[i+3]/65025;
-    const seed=Math.sin(x*127.1+y*311.7)*43758.5453;
-    if(light<=.008 || seed-Math.floor(seed)>=Math.pow(light,.83)) continue;
-    const index=Math.min(chars.length-1,Math.floor(light*chars.length));
-    points.push({x:(x+.5)*width/columns,y:(y+.5)*height/rows,char:chars[index]});
+  const luminance=new Float32Array(columns*rows);
+  for(let cell=0;cell<luminance.length;cell++) {
+    const i=cell*4;
+    luminance[cell]=(data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722)*data[i+3]/65025;
   }
+  points=[];
+  resting.width=canvas.width; resting.height=canvas.height;
+  ink.setTransform(ratio,0,0,ratio,0,0);
+  ink.fillStyle='#fff'; ink.font='600 '+spacing*1.48+'px monospace';
+  ink.textAlign='center'; ink.textBaseline='middle';
+  for(let y=0;y<rows && chars.length;y++) for(let x=0;x<columns;x++) {
+    const i=y*columns+x, light=luminance[i];
+    if(light<=.005) continue;
+    const neighbors=(luminance[x>0?i-1:i]+luminance[x+1<columns?i+1:i]+
+      luminance[y>0?i-columns:i]+luminance[y+1<rows?i+columns:i])/4;
+    const tone=Math.sqrt(Math.max(0,Math.min(1,light+.85*(light-neighbors))));
+    if(tone<(thresholds[(y%4)*4+x%4]+.5)/16) continue;
+    const char=chars[Math.min(chars.length-1,Math.floor(tone*chars.length))];
+    const px=(x+.5)*width/columns, py=(y+.5)*height/rows;
+    points.push({x:px,y:py,char});
+    ink.fillText(char,px,py,spacing*1.25);
+  }
+  ink.globalCompositeOperation='source-in'; ink.fillRect(0,0,width,height);
+  ink.globalCompositeOperation='source-over';
   schedule();
 }
 function schedule(){if(!frame) frame=requestAnimationFrame(draw);}
@@ -62,10 +82,17 @@ function draw(time){
   const dt=Math.min(50,time-lastTime); lastTime=time;
   const target=pointer.active?1:0;
   pointer.strength+=(target-pointer.strength)*(1-Math.exp(-Math.max(1,dt)/90));
-  ctx.clearRect(0,0,width,height); ctx.fillStyle='#fff'; ctx.font=spacing*1.42+'px monospace';
+  ctx.clearRect(0,0,width,height); ctx.drawImage(resting,0,0,width,height);
+  ctx.fillStyle='#fff'; ctx.font=ink.font;
   ctx.textAlign='center'; ctx.textBaseline='middle';
   const radius=Math.min(115,width*.24), phase=reducedMotion.matches?0:time*.004;
+  if(pointer.strength<=.002 && !pointer.active) return;
+  // Only redraw glyphs around the ripple. The rest of the image stays cached.
+  ctx.save();
+  ctx.beginPath(); ctx.arc(pointer.x,pointer.y,radius,0,Math.PI*2); ctx.clip();
+  ctx.clearRect(pointer.x-radius,pointer.y-radius,2*radius,2*radius);
   for(const p of points){
+    if(Math.abs(p.x-pointer.x)>radius+spacing*2 || Math.abs(p.y-pointer.y)>radius+spacing*2) continue;
     let x=p.x,y=p.y;
     const dx=x-pointer.x,dy=y-pointer.y,d=Math.hypot(dx,dy);
     if(d<radius && d>0 && pointer.strength>.002){
@@ -76,6 +103,7 @@ function draw(time){
   }
   // Tint even multicolor font glyphs with the same white ink.
   ctx.globalCompositeOperation='source-in'; ctx.fillRect(0,0,width,height); ctx.globalCompositeOperation='source-over';
+  ctx.restore();
   if((pointer.active && !reducedMotion.matches)||Math.abs(target-pointer.strength)>.002) schedule();
 }
 function aim(e){
