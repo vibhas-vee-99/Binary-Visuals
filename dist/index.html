@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Binary Visuals</title>
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font:16px/1.45 'Instrument Sans',Arial,sans-serif}main{max-width:1512px;margin:auto;padding:0 clamp(18px,4.4vw,72px) 36px}.mono,label,output,button,input,figcaption,.caption{font-family:'IBM Plex Mono',Consolas,monospace}header{display:flex;align-items:center;gap:12px;border-bottom:1px solid #393939;padding:24px 0;font-size:17px;font-weight:650}.logo{display:inline-grid;grid-template-columns:repeat(4,4px);gap:2px;transform:skewY(-12deg)}.logo i{width:4px;height:16px;background:white}.logo i:nth-child(even){height:10px;align-self:center}h1{font-size:clamp(42px,5.5vw,84px);line-height:1;letter-spacing:-.065em;margin:42px 0 12px;font-weight:550}p{color:#bbb;margin:0}.layout{display:grid;grid-template-columns:minmax(0,1fr) 282px;gap:clamp(20px,3vw,48px);margin-top:32px}figure{margin:0;min-width:0}.stage{position:relative;border:1px solid #414141;background:#000}.stage:before,.stage:after{content:'';position:absolute;width:9px;height:9px;pointer-events:none}.stage:before{left:-1px;top:-1px;border-left:2px solid white;border-top:2px solid white}.stage:after{right:-1px;bottom:-1px;border-right:2px solid white;border-bottom:2px solid white}canvas{width:100%;height:100%;display:block;touch-action:pan-y}.caption{position:absolute;top:16px;left:18px;color:#aaa;font-size:12px;letter-spacing:.12em;pointer-events:none}figcaption{display:flex;justify-content:space-between;gap:12px;color:#aaa;font-size:13px;padding-top:12px}aside{border-top:1px solid #666}section{padding:20px 0;border-bottom:1px solid #333}h2,label{display:block;font-size:14px;font-weight:500;margin:0 0 12px}h2{font-family:'IBM Plex Mono',Consolas,monospace}button,input{font-size:15px}.upload{background:white;color:black;border:0;cursor:pointer;padding:12px 15px;width:100%;text-align:left;font-weight:600}.upload span{float:right}.note{font-size:13px;margin-top:10px;color:#aaa;overflow-wrap:anywhere}.field{display:block;width:100%;border:1px solid #555;background:#000;color:white;padding:11px 12px;letter-spacing:.16em}.row{display:flex;justify-content:space-between}output{font-size:13px;color:#ccc}input[type=range]{width:100%;margin:2px 0;accent-color:#fff}button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px dashed white;outline-offset:4px}.drag{outline:2px dashed white;outline-offset:-6px}@media(max-width:760px){.layout{grid-template-columns:1fr}header{padding:16px 0}h1{margin-top:26px}.layout{margin-top:22px}section{padding:14px 0}}
+:root{--page-gutter:clamp(12px,1.4vw,28px)}*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font:16px/1.45 'Instrument Sans',Arial,sans-serif}main{margin:auto;padding:0 var(--page-gutter) 36px}.mono,label,output,button,input,figcaption,.caption{font-family:'IBM Plex Mono',Consolas,monospace}header{display:flex;align-items:center;gap:12px;border-bottom:1px solid #393939;padding:24px 0;font-size:17px;font-weight:650}.logo{display:inline-grid;grid-template-columns:repeat(4,4px);gap:2px;transform:skewY(-12deg)}.logo i{width:4px;height:16px;background:white}.logo i:nth-child(even){height:10px;align-self:center}h1{font-size:clamp(42px,5.5vw,84px);line-height:1;letter-spacing:-.065em;margin:42px 0 12px;font-weight:550}p{color:#bbb;margin:0}.layout{display:grid;grid-template-columns:minmax(0,1fr) 282px;gap:clamp(20px,3vw,48px);margin-top:32px}figure{margin:0;min-width:0}.stage{position:relative;border:1px solid #414141;background:#000}.stage:before,.stage:after{content:'';position:absolute;width:9px;height:9px;pointer-events:none}.stage:before{left:-1px;top:-1px;border-left:2px solid white;border-top:2px solid white}.stage:after{right:-1px;bottom:-1px;border-right:2px solid white;border-bottom:2px solid white}canvas{width:100%;height:100%;display:block;touch-action:pan-y}.caption{position:absolute;top:16px;left:18px;color:#aaa;font-size:12px;letter-spacing:.12em;pointer-events:none}figcaption{display:flex;justify-content:space-between;gap:12px;color:#aaa;font-size:13px;padding-top:12px}aside{border-top:1px solid #666}section{padding:20px 0;border-bottom:1px solid #333}h2,label{display:block;font-size:14px;font-weight:500;margin:0 0 12px}h2{font-family:'IBM Plex Mono',Consolas,monospace}button,input{font-size:15px}.upload{background:white;color:black;border:0;cursor:pointer;padding:12px 15px;width:100%;text-align:left;font-weight:600}.upload span{float:right}.note{font-size:13px;margin-top:10px;color:#aaa;overflow-wrap:anywhere}.field{display:block;width:100%;border:1px solid #555;background:#000;color:white;padding:11px 12px;letter-spacing:.16em}.row{display:flex;justify-content:space-between}output{font-size:13px;color:#ccc}input[type=range]{width:100%;margin:2px 0;accent-color:#fff}button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px dashed white;outline-offset:4px}.drag{outline:2px dashed white;outline-offset:-6px}@media(max-width:760px){.layout{grid-template-columns:1fr}header{padding:16px 0}h1{margin-top:26px}.layout{margin-top:22px}section{padding:14px 0}}
 figure{width:min(100%,calc(var(--aspect,1.23) * max(320px,73svh)));justify-self:center}
 .stage{aspect-ratio:var(--aspect,1.23);overflow:hidden}
 .stage canvas{position:absolute;inset:0}
@@ -36,15 +37,160 @@ body:has(#viewer[open]){overflow:hidden}
   .layout{margin-top:18px}
   figure{width:min(100%,calc(var(--aspect,1.23) * max(220px,calc(100svh - 245px))))}
 }
-</style></head>
-<body><main><header><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Binary Visuals</header>
-<h1>Character studio</h1><p>Turn an image into a field of moving characters.</p>
-<div class="layout"><figure><div class="preview-tools"><span class="caption">LIVE PREVIEW</span><button id="expand" type="button" aria-haspopup="dialog">Fullscreen</button></div><div class="stage"><canvas tabindex="0" aria-label="Interactive character art. Move your pointer or use the arrow keys to ripple the characters."></canvas></div><figcaption><span id="source">Sample · Torus knot</span><span>Hover to ripple</span></figcaption></figure>
-<aside aria-label="Image controls"><section><h2>Source image</h2><button class="upload" id="upload">Upload image <span aria-hidden="true">＋</span></button><input id="file" type="file" accept="image/*" hidden><p class="note" role="status" id="message">Or drop an image onto the preview.</p></section>
-<section><label for="chars">Character set</label><input class="field" id="chars" value="01" autocomplete="off" spellcheck="false" maxlength="128"><p class="note">Use digits, letters, or symbols.</p></section>
-<section><div class="row"><label for="detail">Character density</label><output for="detail" id="density">1</output></div><input id="detail" type="range" min="1" max="100" value="1"></section><section><div class="row"><h2 id="paletteTitle">Ink color</h2><output id="inkName">White</output></div><div class="palette" role="radiogroup" aria-labelledby="paletteTitle"><label class="swatch" title="White" style="--ink:#ffffff"><input type="radio" name="ink" value="#ffffff" aria-label="White" checked><span></span></label><label class="swatch" title="Terminal green" style="--ink:#48ff70"><input type="radio" name="ink" value="#48ff70" aria-label="Terminal green"><span></span></label><label class="swatch" title="Cyan" style="--ink:#43ddff"><input type="radio" name="ink" value="#43ddff" aria-label="Cyan"><span></span></label><label class="swatch" title="Amber" style="--ink:#ffba4a"><input type="radio" name="ink" value="#ffba4a" aria-label="Amber"><span></span></label><label class="swatch" title="Violet" style="--ink:#c49aff"><input type="radio" name="ink" value="#c49aff" aria-label="Violet"><span></span></label></div><label class="motion-toggle"><input id="motion" type="checkbox" checked>Animate characters</label></section></aside></div></main>
+#player:not([hidden]){display:flex;align-items:center;gap:8px;padding:8px;background:#101010;color:white}
+#player{flex-wrap:wrap}#player input{flex:1;min-width:30px}#player output{white-space:nowrap}#player button{background:#171717;border:1px solid #555;color:white;cursor:pointer;padding:6px}
+#screenArea{position:relative;flex:1;min-height:0;display:flex}
+#skipControls:not([hidden]){position:absolute;inset:auto 8px 8px;display:flex;justify-content:space-between;pointer-events:none}
+#skipControls button,#videoActions button{border:1px solid #666;color:white;background:#121212;padding:8px 12px;cursor:pointer}
+#skipControls button{pointer-events:auto;min-height:44px;border-radius:22px;background:#101010df}
+#videoActions:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0}
+#videoActions span{font-size:13px;color:#ccc}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#videoView{border:0;padding:0;margin:0 0 16px}
+#videoView label{display:inline-flex;align-items:center;margin:6px 12px 0 0;cursor:pointer}
+#videoView input{accent-color:white}
+#skipControls{opacity:0}
+#skipControls button{pointer-events:none}
+@media(hover:hover){
+  :is(.stage,#screenArea):hover #skipControls{opacity:1}
+  :is(.stage,#screenArea):hover #skipControls button{pointer-events:auto}
+}
+#skipControls:has(:focus-visible),.touch-controls #skipControls{opacity:1}
+#skipControls:has(:focus-visible) button,.touch-controls #skipControls button{pointer-events:auto}
+.transport{position:absolute;inset:auto 0 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;padding:6px;background:linear-gradient(transparent,#000c);opacity:0;pointer-events:none}
+#player:not([hidden]),#videoActions:not([hidden]){padding:0;background:transparent}
+#player:not([hidden]){flex:1 1 240px}
+#player button,#videoActions button{font-size:13px;background:#101010aa;border:0;padding:7px}
+#skipControls:not([hidden]){inset:50% auto auto 50%;transform:translate(-50%,-50%);align-items:center;justify-content:center;gap:clamp(8px,3vw,32px);z-index:1}
+#skipControls button{border:0;background:none;color:#ffffff9e;font-weight:400;font-size:13px;text-shadow:0 1px 3px #000}
+#exportStatus{color:#bbb;font-size:13px;overflow-wrap:anywhere}
+#videoView label[for=resolution],#videoView label[for=liveSize]{display:block;margin-top:12px}
+#videoView{margin:16px 0 0}
+@media(hover:hover){:is(.stage,#screenArea):hover .transport{opacity:1;pointer-events:auto}}
+.transport:has(:focus-visible),.touch-controls .transport{opacity:1;pointer-events:auto}
+.viewer-tools{border:0;border-top:1px solid #333;flex:none;justify-content:flex-start}
+.viewer-tools label{margin:0}.viewer-tools #zoomSlider{width:clamp(80px,20vw,220px)}
+.viewer-tools #videoActions{margin-left:auto}
+#viewport,#expanded{touch-action:pan-x pan-y}
+.transport{z-index:2;padding:28px 10px 4px;background:linear-gradient(transparent,#000d);transition:opacity .18s}
+.transport:has(#player[hidden]){display:none}
+#player:not([hidden]){display:contents}
+#player #seek{order:-1;flex:0 0 100%;width:100%;height:14px;appearance:none;background:transparent;cursor:pointer;margin:0}
+#seek::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,#bbb var(--played,0%),#666 var(--played,0%))}
+#seek::-webkit-slider-thumb{appearance:none;width:11px;height:11px;border-radius:50%;background:#bbb;margin-top:-4px}
+#seek::-moz-range-track{height:3px;background:#ffffff63}
+#seek::-moz-range-progress{height:3px;background:#bbb}
+#seek::-moz-range-thumb{width:11px;height:11px;border:0;background:#bbb}
+.transport{justify-content:flex-start;column-gap:3px;row-gap:0}
+#play{order:1}#mute{order:2}#time{order:3;font:12px Arial,sans-serif}
+#videoActions:not([hidden]){justify-content:flex-end;gap:8px;padding:6px 8px}#videoFullscreen{order:5;margin-left:auto}
+#player button,#videoActions button{border-radius:4px;background:transparent;color:white;min-height:34px;padding:4px 6px;font:13px Arial,sans-serif}
+#player button:hover,#videoActions button:hover{background:#ffffff25}
+#skipControls #play{order:0;width:48px;height:48px;font-size:0;color:white;background:#0009;border-radius:50%}
+#skipControls #play::before{font:22px Arial,sans-serif}
+#skipControls button:not(#play){width:48px}
+#skipControls:has(#play[data-playing=false]){opacity:1}
+#skipControls:has(#play[data-playing=false]) #play{pointer-events:auto}
+@media(hover:hover){:is(.stage,#screenArea):not(:hover) #skipControls:not(:focus-within) button:not(#play){visibility:hidden}}
+#videoActions:not([hidden]) button{padding:8px 14px;border:1px solid #454545;border-radius:18px;background:#181818}
+#player :is(#mute,#videoFullscreen){font-size:0;width:32px}
+#player :is(#play,#mute,#videoFullscreen)::before{font:18px Arial,sans-serif}
+#play::before{content:'▶'}#play[data-playing=true]::before{content:'Ⅱ'}
+#mute::before{content:'🔊︎'}#mute[data-muted=true]::before{content:'🔇︎'}
+#videoFullscreen::before{content:'⛶'}
+:is(.stage,#screenArea).player-idle:hover:not(:has(:focus-visible)) :is(.transport,#skipControls,.viewer-tools){opacity:0;pointer-events:none}
+@media(max-width:540px){.transport{padding-inline:4px;column-gap:1px}#videoActions button{font-size:11px;padding-inline:3px}}
+.samples{position:absolute;inset:0;background:#000}
+.samples{overflow:hidden;touch-action:pan-y}
+.stage .samples>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;pointer-events:none}
+.samples>*{transform:translateX(100%)}
+.samples img:first-child[aria-current=true]{animation:knot-drift 4s ease-in-out both;transform-origin:52% 47%}
+@keyframes knot-drift{from{transform:scale(.95)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.samples img:first-child[aria-current=true]{animation:none}}
+.samples>[aria-current=true]{transform:translateX(0)}
+main:not(.welcome) .samples,.welcome :is(#expand,#videoView,figcaption),.welcome aside section:not(:first-child),.welcome .stage canvas{display:none}
+.welcome h1{font-size:clamp(32px,4.6vw,64px);margin:clamp(22px,4vh,48px) 0 8px}
+.welcome>p{font-size:clamp(18px,2vw,26px)}
+.welcome .upload{font-size:18px}.welcome aside h2{font-size:19px}
+.welcome .note{font-size:15px}
+.welcome figure{width:100%}.welcome .stage{aspect-ratio:16/9;max-height:65vh;border:0}
+.welcome .stage::before,.welcome .stage::after{display:none}
+.filmstrip,body>footer{margin-inline:var(--page-gutter);border-top:1px solid #383838}
+.filmstrip{height:100px;position:relative;border-block:2px solid #161616;background-image:url('filmstrip-original.webp');animation:film-pan 100s linear infinite}
+.filmstrip::after{content:'';position:absolute;inset:0;background-image:url('filmstrip-ascii.webp');background-position:inherit;animation:film-style 9s linear infinite}
+.filmstrip,.filmstrip::after{background-size:2048px 96px;background-repeat:repeat-x;background-position-y:center}
+@keyframes film-pan{from{background-position-x:0}to{background-position-x:-2048px}}
+@keyframes film-style{
+  0%,30%{opacity:0;filter:grayscale(0)}
+  33.333%,63.333%{opacity:1;filter:grayscale(0)}
+  66.667%,97%{opacity:1;filter:grayscale(1)}
+  100%{opacity:0;filter:grayscale(1)}
+}
+body:not(:has(main.welcome)) .filmstrip{display:none}
+body>footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 0 24px;color:#bbb;font:14px/1.5 Consolas,monospace}
+@media(prefers-reduced-motion:reduce){.filmstrip{animation:none}}
+.palette{flex-wrap:wrap}
+.palette .source-colors{display:flex;gap:10px;align-items:center;width:100%;height:42px;padding:6px 12px;border:1px solid #666;border-radius:7px;font-weight:600}
+.source-colors:has(input:checked){border-color:#fff;background:#202020}
+#camera{margin-top:8px;min-height:44px;background:#181818;color:white;border:1px solid #666}
+#camera::before,.camera-sample span::before{content:'';display:inline-block;width:20px;height:20px;margin-right:9px;vertical-align:middle;background:url(camera.svg) center/contain no-repeat}
+.samples>div{overflow:hidden}
+.samples>div>:is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.samples{--ascii-brightness:3.2}
+.samples img + img{opacity:0;filter:brightness(var(--ascii-brightness));transition:opacity .35s ease,filter .35s ease}
+.samples [data-phase]:not([data-phase="0"]) img:nth-child(2),
+.samples :is([data-phase="2"],[data-phase="3"]) img:nth-child(3){opacity:1}
+.samples [data-phase="2"] img:nth-child(3){filter:brightness(.72) sepia(1) saturate(6) hue-rotate(76deg) brightness(var(--ascii-brightness))}
+.samples .knot-sample img:nth-child(2){filter:brightness(.78) sepia(1) saturate(4) hue-rotate(158deg) brightness(var(--ascii-brightness))}
+.camera-sample span{position:absolute;top:12px;left:12px;padding:6px 10px;background:#000b;color:white;font:13px monospace}
+.camera-sample::after{content:'';position:absolute;inset:20% 30%;border:1px solid #ffffff77;border-radius:8px;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){.samples>.camera-sample[aria-current=true] img{animation:demo-pan 7s ease-in-out both}.samples>.knot-sample[aria-current=true] img{animation:knot-drift 8s linear both}}
+@keyframes demo-pan{from{transform:scale(1.02)}to{transform:scale(1.2) translateX(-2%)}}
+@media(prefers-reduced-motion:no-preference){
+  .samples>.landscape-sample[aria-current=true] img{transform-origin:52% 43%;animation:landscape-pan 8s linear both}
+}
+@keyframes landscape-pan{from{transform:translateX(-.7%)}to{transform:translateX(.7%)}}
+.upload,.preview-tools button,.viewer-tools button,.palette .source-colors{border-radius:14px}
+#player button{border-radius:10px}
+.upload,.preview-tools button,.viewer-tools button,#videoActions button{transition:background-color .18s,border-color .18s,box-shadow .18s}
+@media(hover:hover){
+  #upload:hover{background:#e9e9e9}
+  #camera:hover,.preview-tools button:hover,.viewer-tools button:hover,#videoActions button:hover{background:#262626;border-color:#888}
+}
+.source-buttons{display:grid;margin-top:20px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  button,.upload,.preview-tools button,.viewer-tools button,#videoActions button{transition:scale .16s ease,background-color .18s,border-color .18s}
+  button:enabled:hover{scale:1.035}
+}
+.source-buttons .upload{min-height:44px;font-size:14px;padding:8px}
+.source-buttons #camera{margin-top:0}
+</style><link rel="stylesheet" href="./typography.css"></head>
+<body><main class="welcome"><header><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Binary Visuals<a class="github-profile" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer" aria-label="Play a surprise video (opens in a new tab)" aria-describedby="github-hint"><span id="github-hint" role="tooltip">Head over for more exciting projects</span><svg viewBox="0 0 16 16" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.66 7.66 0 0 1 8 3.96c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a></header>
+<h1>Character studio</h1><p>Turn an image or video into a field of moving characters.</p>
+<div class="privacy-banner" role="region" aria-label="Studio privacy">
+  <div class="privacy-messages">
+    <span>No login or sign-up.</span>
+    <span>ASCII encoding runs on your device.</span>
+    <span>No cloud encoder or API key required.</span>
+    <span>No media history saved by the studio.</span>
+  </div>
+</div>
+<div class="layout"><div class="art-column"><figure><div class="preview-tools"><span class="caption">ASCII SLIDESHOW</span><button id="expand" type="button" aria-haspopup="dialog">Fullscreen</button></div><div class="stage"><div class="glyph-rain" aria-hidden="true"></div><div class="samples">
+<div aria-current="true" class="knot-sample"><img src="demo-knot.webp" alt="Torus knot transforming into ASCII"><img src="sample-knot.webp" alt=""><img src="sample-knot.webp" alt=""></div>
+<div class="landscape-sample"><img src="snow-peak.jpg" alt="Snow-covered peak transforming into binary art"><img src="snow-peak-color.webp" alt=""><img src="snow-peak-mono.webp" alt=""></div>
+<div class="landscape-sample"><img src="alpine-valley.jpg" alt="Forested alpine valley transforming into binary art"><img src="alpine-valley-color.webp" alt=""><img src="alpine-valley-mono.webp" alt=""></div>
+<div><video src="demo-india.mp4" muted playsinline preload="metadata" aria-label="IndiaTales7 transforming into ASCII"></video></div>
+<div><video src="demo-coldplay.mp4" muted playsinline preload="metadata" aria-label="Hymn for the Weekend transforming into ASCII"></video></div>
+</div><div class="preview-lens" aria-hidden="true"><canvas width="240" height="240"></canvas></div><canvas tabindex="0" aria-label="Interactive character art. Move your pointer or use the arrow keys to ripple the characters."></canvas><div id="skipControls" hidden aria-label="Playback and skip controls" role="group"><button type="button" id="backFive" aria-label="Back 5 seconds">−5s</button><button id="play">Play</button><button type="button" id="aheadFive" aria-label="Forward 5 seconds">+5s</button></div><div class="transport"><div id="player" hidden role="group" aria-label="Video playback"><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Seek video"><output id="time">0:00</output><button id="mute">Mute</button><button id="videoFullscreen" type="button">Fullscreen</button></div></div></div><div id="videoActions" hidden><button id="downloadVideo" type="button">Download ASCII video</button><button id="shareVideo" type="button">Share link</button></div><span id="exportStatus" role="status"></span><figcaption><span id="source">Sample · Torus knot</span><span>Hover to ripple</span></figcaption></figure><div class="art-options" role="group" aria-label="Artwork settings"><section><label for="chars">Character set</label><input class="field" id="chars" value="01" autocomplete="off" spellcheck="false" maxlength="128"><p class="note">Use digits, letters, or symbols.</p></section>
+<section><div class="row"><label for="detail">Character density</label><output for="detail" id="density">16</output></div><input id="detail" type="range" min="1" max="100" value="16"><div class="row" style="margin-top:16px"><label for="textSize">Character size</label><output id="sizeValue" for="textSize">0</output></div><input id="textSize" type="range" min="0" max="100" step="1" value="0" aria-valuetext="0 of 100, base size"><div class="row" style="margin-top:16px"><label for="brightness">ASCII brightness</label><output id="brightnessValue" for="brightness">100%</output></div><input id="brightness" type="range" min="100" max="250" step="5" value="100"></section><section><div class="row"><h2 id="paletteTitle">Ink color</h2><output id="inkName">White</output></div><div class="palette" role="radiogroup" aria-labelledby="paletteTitle"><label class="swatch" title="White" style="--ink:#ffffff"><input type="radio" name="ink" value="#ffffff" aria-label="White" checked><span></span></label><label class="swatch" title="Terminal green" style="--ink:#48ff70"><input type="radio" name="ink" value="#48ff70" aria-label="Terminal green"><span></span></label><label class="swatch" title="Cyan" style="--ink:#43ddff"><input type="radio" name="ink" value="#43ddff" aria-label="Cyan"><span></span></label><label class="swatch" title="Amber" style="--ink:#ffba4a"><input type="radio" name="ink" value="#ffba4a" aria-label="Amber"><span></span></label><label class="swatch" title="Violet" style="--ink:#c49aff"><input type="radio" name="ink" value="#c49aff" aria-label="Violet"><span></span></label><label class="swatch source-colors" title="Use colors from your image or video" style="--ink:linear-gradient(135deg,#ffab53,#fa5db2,#56d8e7)"><input type="radio" name="ink" value="source" aria-label="Source colors"><span></span>Source colors</label></div><label class="motion-toggle"><input id="motion" type="checkbox" checked>Animate characters</label></section></div></div>
+<aside aria-label="Media controls"><section><h2>Source media</h2><button class="upload" id="upload">Upload image or video <span aria-hidden="true">＋</span></button><div class="source-buttons"><button type="button" class="upload" id="camera" aria-describedby="cameraHint" aria-pressed="false">Start camera</button><span id="cameraHint" role="tooltip">See your camera turn into ASCII art live.</span></div><input id="file" type="file" accept="image/*,video/*" hidden><p class="note" role="status" id="message">Drop an image or a video up to 10 minutes onto the preview.</p>
+<fieldset id="videoView"><legend>Image view</legend><label><input type="radio" name="videoView" value="ascii" checked> ASCII</label><label><input type="radio" name="videoView" value="original"> Original</label><label for="liveSize">Live ASCII resolution</label><select id="liveSize"><option value="0">Original · source resolution</option><option value="1080">Full HD · 1080p</option><option value="2160">4K UHD · 2160p</option></select><div id="exportSize" hidden><label for="resolution">Export size</label><select id="resolution"><option value="0">Preview size</option><option value="1080">Full HD · 1080p</option><option value="2160">4K UHD · 2160p</option></select></div></fieldset>
+</section>
+</aside></div></main>
+<div class="filmstrip" aria-hidden="true"></div>
+<footer><span class="creator-credit">Made by Vibhas Kumar<a class="footer-github" href="https://github.com/vibhas-vee-99" target="_blank" rel="noopener noreferrer" aria-label="Vibhas Kumar on GitHub (opens in a new tab)"><svg viewBox="0 0 16 16" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.66 7.66 0 0 1 8 3.96c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a></span><span>Modified <time datetime="2026-12">December 2026</time></span></footer>
 <dialog id="viewer" aria-label="Fullscreen character art">
-<div class="viewer-tools"><button id="smaller" aria-label="Zoom out">−</button><output id="zoomLevel" aria-live="polite">100%</output><button id="larger" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="closeViewer" autofocus>Exit fullscreen</button></div>
-<div id="viewport" tabindex="0" aria-label="Scrollable enlarged artwork"><canvas id="expanded" role="img" aria-label="Enlarged character art"></canvas></div>
+<div id="screenArea"><div id="viewport" tabindex="0" aria-label="Scrollable enlarged artwork"><canvas id="expanded" role="img" aria-label="Enlarged character art"></canvas></div></div>
+<div class="viewer-tools"><label for="zoomSlider">Zoom</label><input id="zoomSlider" type="range" min="100" max="300" value="100" step="1"><output id="zoomLevel" for="zoomSlider">100%</output><button id="closeViewer" autofocus>Exit fullscreen</button></div>
 </dialog>
-<script src="studio.js"></script></body></html>
+<script src="source-ink.js"></script><script src="studio.js"></script><script src="video.js"></script></body></html>
