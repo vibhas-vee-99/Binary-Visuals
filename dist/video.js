@@ -10,6 +10,8 @@ let mediaFrame = 0;
 let pendingClip = null;
 let lastRender = -Infinity;
 let cameraVideo=null, cameraRequest=null;
+let facing='environment';
+const flipCamera=$('#flipCamera');
 const cameraButton=$('#camera');
 function releaseCamera(video){
   video.srcObject?.getTracks().forEach(track=>track.stop());
@@ -18,6 +20,7 @@ function releaseCamera(video){
   video.remove();
 }
 function stopCamera(){
+  flipCamera.hidden=true;
   cameraRequest=null;
   if(cameraVideo)releaseCamera(cameraVideo);
   cameraVideo=null;
@@ -35,8 +38,7 @@ function leaveCamera(){
   }
   $('#message').textContent='Camera stopped.';
 }
-cameraButton.onclick=async()=>{
-  if(cameraVideo || cameraRequest){leaveCamera();return;}
+async function startCamera(switching=false){
   if(!navigator.mediaDevices?.getUserMedia){
     $('#message').textContent='Camera needs HTTPS or localhost and a browser with camera support.';
     return;
@@ -51,7 +53,7 @@ cameraButton.onclick=async()=>{
   video.muted=true;video.playsInline=true;video.hidden=true;
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
-      facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}
+      facingMode:switching?{exact:facing}:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}
     }});
     video.srcObject=stream;
     if(cameraRequest!==request || id!==uploadId){releaseCamera(video);return;}
@@ -64,6 +66,9 @@ cameraButton.onclick=async()=>{
     $('#source').textContent='Live camera';
     $('#message').textContent='Live ASCII · processed on this device.';
     cameraButton.textContent='Stop camera';cameraButton.setAttribute('aria-pressed','true');
+    facing=stream.getVideoTracks()[0].getSettings().facingMode || facing;
+    flipCamera.textContent=facing==='user'?'Switch to rear camera':'Switch to front camera';
+    flipCamera.hidden=false;
     video.onresize=()=>{if(cameraVideo===video && video.videoHeight)
       $('figure').style.setProperty('--aspect',video.videoWidth/video.videoHeight);};
     video.onresize();
@@ -75,6 +80,16 @@ cameraButton.onclick=async()=>{
     stopCamera();
     $('#message').textContent=error.name==='NotAllowedError'?'Camera access was denied. Allow camera access in your browser and try again.':'Camera unavailable. Check your camera and try again.';
   }
+}
+cameraButton.onclick=()=>{
+  if(cameraVideo || cameraRequest)leaveCamera();
+  else {facing='environment';startCamera();}
+};
+flipCamera.onclick=()=>{
+  if(!cameraVideo)return;
+  facing=facing==='user'?'environment':'user';
+  leaveCamera();
+  startCamera(true);
 };
 window.addEventListener('pagehide',()=>{if(cameraVideo || cameraRequest)leaveCamera();});
 

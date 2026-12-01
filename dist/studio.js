@@ -202,7 +202,7 @@ async function loadImage(file){
   }catch{if(id===uploadId)$('#message').textContent='Could not read this image. Try a PNG, JPEG, or WebP file.';}
   finally{URL.revokeObjectURL(url);}
 }
-$('#upload').onclick=()=>$('#file').click();
+
 $('#file').onchange=e=>{loadMedia(e.target.files[0]);e.target.value='';};
 const stage=$('.stage');
 stage.ondragover=e=>{e.preventDefault();stage.classList.add('drag');};
@@ -499,7 +499,8 @@ document.querySelector('main').addEventListener('click', event=>{
   burst.style.top=event.clientY+'px';
   const alphabet=Math.random()<.5 ? '01' : 'leetcode';
   const count=15+Math.floor(Math.random()*21);
-  const hue=Math.random()*360;
+  const spectrum=['#ce84ff','#9986ff','#66a8ff','#63dc88','#ffe36b','#ffa557','#ff7070'];
+  burst.style.color=spectrum[Math.floor(Math.random()*spectrum.length)];
   for(let n=0;n<count;n++){
     const letter=document.createElement('i');
     const angle=(n+Math.random())*Math.PI*2/count;
@@ -512,7 +513,6 @@ document.querySelector('main').addEventListener('click', event=>{
     letter.style.setProperty('--burst-y',dy+'px');
     letter.style.setProperty('--fall-x',(dx*1.55)+'px');
     letter.style.setProperty('--fall-y',(dy+150+Math.random()*90)+'px');
-    letter.style.color='hsl('+(hue+n*360/count)+' 95% 72%)';
     letter.textContent=alphabet[Math.floor(Math.random()*alphabet.length)];
     burst.append(letter);
   }
