@@ -38,7 +38,29 @@ function leaveCamera(){
   }
   $('#message').textContent='Camera stopped.';
 }
-async function startCamera(switching=false){
+async function refreshCameraSwitch(){
+  const video=cameraVideo;
+  flipCamera.hidden=true;
+  if(!video)return;
+  const track=video.srcObject.getVideoTracks()[0];
+  try{
+    const devices=await navigator.mediaDevices.enumerateDevices();
+    if(cameraVideo!==video)return;
+    const cameras=devices.filter(d=>d.kind==='videoinput' && d.deviceId);
+    const current=cameras.find(d=>d.deviceId===track.getSettings().deviceId || d.label===track.label);
+    if(!current)return;
+    const others=cameras.filter(d=>d.deviceId!==current.deviceId);
+    const rear=facing==='user';
+    const preferred=others.find(d=>(rear?/back|rear|environment/i:/front|user|facetime/i).test(d.label));
+    const next=preferred || others[0];
+    if(!next)return;
+    flipCamera.dataset.device=next.deviceId;
+    flipCamera.textContent=preferred?(rear?'Switch to rear camera':'Switch to front camera'):'Switch camera';
+    flipCamera.hidden=false;
+  }catch{ /* Keep the active camera usable when enumeration is restricted. */ }
+}
+navigator.mediaDevices?.addEventListener?.('devicechange',refreshCameraSwitch);
+async function startCamera(deviceId, fallback){
   if(!navigator.mediaDevices?.getUserMedia){
     $('#message').textContent='Camera needs HTTPS or localhost and a browser with camera support.';
     return;
@@ -53,7 +75,7 @@ async function startCamera(switching=false){
   video.muted=true;video.playsInline=true;video.hidden=true;
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
-      facingMode:switching?{exact:facing}:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}
+      ...(deviceId?{deviceId:{exact:deviceId}}:{facingMode:{ideal:facing}}),width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}
     }});
     video.srcObject=stream;
     if(cameraRequest!==request || id!==uploadId){releaseCamera(video);return;}
@@ -67,8 +89,7 @@ async function startCamera(switching=false){
     $('#message').textContent='Live ASCII · processed on this device.';
     cameraButton.textContent='Stop camera';cameraButton.setAttribute('aria-pressed','true');
     facing=stream.getVideoTracks()[0].getSettings().facingMode || facing;
-    flipCamera.textContent=facing==='user'?'Switch to rear camera':'Switch to front camera';
-    flipCamera.hidden=false;
+    refreshCameraSwitch();
     video.onresize=()=>{if(cameraVideo===video && video.videoHeight)
       $('figure').style.setProperty('--aspect',video.videoWidth/video.videoHeight);};
     video.onresize();
@@ -78,6 +99,7 @@ async function startCamera(switching=false){
     releaseCamera(video);
     if(cameraRequest!==request)return;
     stopCamera();
+    if(fallback && error.name!=='NotAllowedError'){await startCamera(fallback);return;}
     $('#message').textContent=error.name==='NotAllowedError'?'Camera access was denied. Allow camera access in your browser and try again.':'Camera unavailable. Check your camera and try again.';
   }
 }
@@ -87,9 +109,11 @@ cameraButton.onclick=()=>{
 };
 flipCamera.onclick=()=>{
   if(!cameraVideo)return;
-  facing=facing==='user'?'environment':'user';
+  const next=flipCamera.dataset.device;
+  const previous=cameraVideo.srcObject.getVideoTracks()[0].getSettings().deviceId;
+  if(flipCamera.hidden || !next)return;
   leaveCamera();
-  startCamera(true);
+  startCamera(next,previous);
 };
 window.addEventListener('pagehide',()=>{if(cameraVideo || cameraRequest)leaveCamera();});
 
