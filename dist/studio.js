@@ -37,7 +37,9 @@ function rebuild() {
   if (!width || !height) return;
   const edge=Number($('#liveSize').value);
   const srcW=isVideo?source.videoWidth:source.width, srcH=isVideo?source.videoHeight:source.height;
-  const liveScale=edge===0 ? 1 : Math.min(edge*16/9/Math.max(srcW,srcH),edge/Math.min(srcW,srcH));
+  const touchPreview=!isVideo && matchMedia("(pointer: coarse)").matches;
+  const displayScale=Math.min(1,Math.max(width/srcW,height/srcH)*Math.min(devicePixelRatio,2),4096/Math.max(srcW,srcH));
+  const liveScale=edge===0 ? (touchPreview?displayScale:1) : Math.min(edge*16/9/Math.max(srcW,srcH),edge/Math.min(srcW,srcH));
   // The visible 1–100 scale spans 120% to 1000% of the reference grid density.
   const level=Number($('#detail').value);
   const densityPercent=120+(level-1)*(1000-120)/99;
@@ -192,7 +194,12 @@ async function loadImage(file){
   if(!file)return;
   const id=++uploadId, url=URL.createObjectURL(file), img=new Image();
   try{
-    img.src=url; await img.decode(); if(id!==uploadId)return;
+    $('#message').textContent='Opening photo…';
+    await new Promise((resolve,reject)=>{
+      img.onload=resolve;
+      img.onerror=reject;
+      img.src=url;
+    }); if(id!==uploadId)return;
     stopClip(); source=img; sampleMode=false;
     $('#videoView').hidden=false;
     $('#exportSize').hidden=true;
@@ -203,7 +210,18 @@ async function loadImage(file){
   finally{URL.revokeObjectURL(url);}
 }
 
-$('#file').onchange=e=>{loadMedia(e.target.files[0]);e.target.value='';};
+if(matchMedia('(pointer: coarse)').matches){
+  $('#file').accept='image/*';
+  $('#uploadLabel').textContent='Upload photo';
+  $('#videoPicker').hidden=false;
+}
+for(const picker of [$('#file'),$('#videoFile')]){
+  picker.onchange=()=>{
+    const file=picker.files[0];
+    picker.value='';
+    loadMedia(file);
+  };
+}
 const stage=$('.stage');
 stage.ondragover=e=>{e.preventDefault();stage.classList.add('drag');};
 stage.ondragleave=()=>stage.classList.remove('drag');
