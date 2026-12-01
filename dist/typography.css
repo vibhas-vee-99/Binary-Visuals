@@ -82,7 +82,7 @@ main:not(.welcome) .editor-rain { display:block; position:absolute; inset:0; z-i
 .editor-rain i { opacity:.3; animation-name:editor-rain-fall; }
 @keyframes editor-rain-fall { from { transform:translateY(-100%); } to { transform:translateY(100cqh); } }
 .github-profile {
-  position:relative; z-index:2; margin-left:auto; margin-right:clamp(12px,3vw,42px);
+  position:relative; z-index:2; margin-left:0; margin-right:clamp(12px,3vw,42px);
   display:grid; place-items:center; align-self:center; width:44px; height:44px;
   margin-block:-8px; border-radius:6px; color:white;
 }
@@ -95,11 +95,21 @@ main:not(.welcome) .editor-rain { display:block; position:absolute; inset:0; z-i
   border-radius:6px; font-size:13px; line-height:1.4; font-weight:500;
   pointer-events:none; visibility:hidden;
 }
-.github-profile:is(:hover,:focus-visible) #github-hint { visibility:visible; }
-@media(max-width:600px){ #github-hint { top:calc(100% + 9px); right:0; } }
+.footer-github:is(:hover,:focus-visible) #github-hint { visibility:visible; }
+.footer-github { position:relative; }
+#github-hint { top:auto; bottom:calc(100% + 5px); left:50%; right:auto; transform:translateX(-50%); z-index:2; }
 @media(prefers-reduced-motion:reduce){ .github-profile svg { transition:none; } }
 
-.creator-credit,.footer-github { display:inline-flex; align-items:center; }
-.creator-credit { gap:6px; }
-.footer-github { justify-content:center; width:40px; height:40px; color:white; border-radius:6px; }
-.footer-github:hover,.footer-github:focus-visible { background:#262626; }
+.creator-credit,.footer-github,.header-coffee { display:inline-flex; align-items:center; }
+.creator-credit { margin-left:auto; gap:6px; font-size:14px; font-weight:400; }
+@media(max-width:480px){ header { flex-wrap:wrap; gap:5px; } .creator-credit { font-size:12px; gap:0; } .github-profile { margin-right:0; } }
+.footer-github,.header-coffee { justify-content:center; width:40px; height:40px; color:white; border-radius:6px; }
+:is(.footer-github,.header-coffee):is(:hover,:focus-visible) { background:#262626; }
+
+#upload { position:relative; display:flex; align-items:center; justify-content:space-between; margin:0; font-weight:600; }
+#upload input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+#upload:focus-within { outline:2px solid white; outline-offset:3px; }
+#flipCamera { margin-top:8px; }
+#flipCamera[hidden] { display:none; }
+
+.header-coffee[hidden] { display:none; }
