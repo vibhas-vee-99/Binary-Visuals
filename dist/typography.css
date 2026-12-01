@@ -114,12 +114,7 @@ main:not(.welcome) .editor-rain { display:block; position:absolute; inset:0; z-i
 
 .header-coffee[hidden] { display:none; }
 
-#videoPicker:not([hidden]) { position:relative;display:flex;align-items:center;justify-content:space-between;margin:8px 0 0;min-height:48px;font-weight:600; }
-#videoPicker input { position:absolute;inset:0;width:100%;height:100%;opacity:0; }
-#videoPicker[hidden] { display:none; }
-@media(pointer:coarse) {
-  #upload,#videoPicker:not([hidden]) { display:block;height:auto;padding:9px 12px; }
-  #upload span[aria-hidden],#videoPicker span[aria-hidden] { display:none; }
-  #upload input,#videoPicker input { display:block;position:static;opacity:1;width:100%;height:auto;margin-top:5px;color:#222;font:13px var(--studio-font); }
-  #upload input::file-selector-button,#videoPicker input::file-selector-button { font:inherit;padding:6px 10px; }
-}
+#upload { isolation:isolate; overflow:hidden; }
+#upload input { z-index:1; margin:0; opacity:1; color:transparent; background:transparent; border:0; }
+#upload input::file-selector-button { width:100%; height:100%; margin:0; border:0; color:transparent; background:transparent; cursor:pointer; }
+#upload span { position:relative; z-index:2; pointer-events:none; }
