@@ -210,18 +210,13 @@ async function loadImage(file){
   finally{URL.revokeObjectURL(url);}
 }
 
-if(matchMedia('(pointer: coarse)').matches){
-  $('#file').accept='image/*';
-  $('#uploadLabel').textContent='Upload photo';
-  $('#videoPicker').hidden=false;
-}
-for(const picker of [$('#file'),$('#videoFile')]){
-  picker.onchange=()=>{
-    const file=picker.files[0];
-    picker.value='';
-    loadMedia(file);
-  };
-}
+const mediaPicker=$('#file');
+if(!matchMedia('(pointer: coarse)').matches)mediaPicker.accept='image/*,video/*';
+mediaPicker.onchange=()=>{
+  const file=mediaPicker.files[0];
+  mediaPicker.value='';
+  loadMedia(file);
+};
 const stage=$('.stage');
 stage.ondragover=e=>{e.preventDefault();stage.classList.add('drag');};
 stage.ondragleave=()=>stage.classList.remove('drag');
