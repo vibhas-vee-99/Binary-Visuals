@@ -6,7 +6,7 @@ const sample = document.createElement('canvas');
 const sampler = sample.getContext('2d', {willReadFrequently:true});
 const resting = document.createElement('canvas');
 const ink = resting.getContext('2d');
-const pointer = {x:0,y:0,active:false,strength:0};
+const pointer = {x:0, y:0, active:false};
 let source = null;
 let sampleMode = true;
 let originalImage=false;
@@ -51,12 +51,10 @@ function rebuild() {
   resizeBitmap(sample,columns,rows);
   sampler.clearRect(0,0,columns,rows);
   const sw=isVideo?source.videoWidth:source.width, sh=isVideo?source.videoHeight:source.height;
-  const scale=Math.min(width/sw,height/sh)*(sampleMode?.96:1);
-  const w=sw*scale/width*columns, h=sh*scale/height*rows;
   sampler.imageSmoothingQuality='high';
-  sampler.drawImage(source,(columns-w)/2,(rows-h)/2,w,h);
+  sampler.drawImage(source,...asciiMapping.fit(sw/sh,width/height,columns,rows));
   const data=sampler.getImageData(0,0,columns,rows).data;
-  const chars=Array.from($('#chars').value);
+  const {chars,ramp}=asciiMapping.palette($('#chars').value);
   const brightness=Number($('#brightness').value)/100;
   if(luminance.length!==columns*rows)luminance=new Float32Array(columns*rows);
   for(let cell=0;cell<luminance.length;cell++) {
@@ -83,7 +81,7 @@ function rebuild() {
     if(sharpened<.025) continue;
     const tone=Math.min(1,previewTones[Math.round(sharpened*255)]*brightness);
     const seed=Math.imul(x-steps,73856093)^Math.imul(y,19349663);
-    const char=isVideo ? chars[((seed^(seed>>>13))>>>0)%chars.length] : chars[Math.min(chars.length-1,Math.floor(tone*chars.length))];
+    const char=isVideo && motion.checked ? chars[((seed^(seed>>>13))>>>0)%chars.length] : chars[ramp[Math.round(tone*255)]];
     const px=(x+.5+fraction)*width/columns, py=(y+.5)*height/rows;
     const color=inkColor==='source'?sourceInk(data,i*4):inkColor;
     const point=points[pointCount] || (points[pointCount]={});
@@ -101,16 +99,41 @@ function rebuild() {
   ink.globalCompositeOperation='source-over';
   schedule();
 }
+let captureStatusTimer;
+$('#captureFrame').onclick = () => {
+  if (sampleMode || !source) return;
+  const originalVideo = source instanceof HTMLVideoElement && !source.hidden;
+  const frame = document.createElement('canvas');
+  frame.width = originalVideo ? source.videoWidth : canvas.width;
+  frame.height = originalVideo ? source.videoHeight : canvas.height;
+  const context = frame.getContext('2d', {alpha:false});
+  const status = $('#captureStatus');
+  clearTimeout(captureStatusTimer);
+  try {
+    context.drawImage(originalVideo ? source : canvas, 0, 0);
+    frame.toBlob(blob => {
+      if (!blob) {
+        status.textContent = 'Could not capture this frame.';
+        return;
+      }
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      downloadFile(new File([blob], 'binary-visuals-' + stamp + '.png', {type:'image/png'}));
+      status.textContent = 'PNG download started';
+      clearTimeout(captureStatusTimer);
+      captureStatusTimer = setTimeout(() => { status.textContent = ''; }, 4000);
+    }, 'image/png');
+  } catch {
+    status.textContent = 'Could not capture this frame.';
+  }
+};
 function schedule(){if(!frame) frame=requestAnimationFrame(draw);}
 function draw(time){
   frame=0;
   if(sampleMode)return;
   const dt=Math.min(50,time-lastTime); lastTime=time;
-  const target=pointer.active?1:0;
-  pointer.strength+=(target-pointer.strength)*(1-Math.exp(-Math.max(1,dt)/90));
   if(viewer.open && source instanceof HTMLVideoElement){
-    drawViewer(Math.min(64,width*.14),reducedMotion.matches?0:time*.004);
-    if((pointer.active && !reducedMotion.matches) || Math.abs(target-pointer.strength)>.002)schedule();
+    drawViewer();
+    scheduleLens();
     return;
   }
   // Resize the visible surface only when the replacement artwork is ready to paint.
@@ -119,7 +142,8 @@ function draw(time){
   ctx.clearRect(0,0,width,height);
   if(originalImage){
     ctx.drawImage(source,0,0,width,height);
-    if(viewer.open)drawViewer(0,0);
+    if(viewer.open)drawViewer();
+    scheduleLens();
     return;
   }
   const moving=motion.checked && (!(source instanceof HTMLVideoElement) || !source.paused);
@@ -137,48 +161,50 @@ function draw(time){
   }else{
     ctx.drawImage(resting,0,0,width,height);
   }
-  ctx.fillStyle=inkColor; ctx.font=ink.font;
-  ctx.textAlign='center'; ctx.textBaseline='middle';
-  const radius=Math.min(64,width*.14), phase=reducedMotion.matches?0:time*.004;
-  if(pointer.strength>.002 || pointer.active){
-    drawRipple(radius,phase);
-  }
-  if(viewer.open) drawViewer(radius,phase);
-  if((moving && !(source instanceof HTMLVideoElement)) || (pointer.active && !reducedMotion.matches) || Math.abs(target-pointer.strength)>.002) schedule();
+  if(viewer.open) drawViewer();
+  scheduleLens();
+  if(moving && !(source instanceof HTMLVideoElement)) schedule();
 }
-function drawRipple(radius,phase){
-  // Only redraw glyphs around the ripple. The rest of the image stays cached.
-  ctx.save();
-  ctx.beginPath(); ctx.arc(pointer.x,pointer.y,radius,0,Math.PI*2); ctx.clip();
-  ctx.clearRect(pointer.x-radius,pointer.y-radius,2*radius,2*radius);
-  for(const p of points){
-    if(Math.abs(p.x-pointer.x)>radius+spacing*2 || Math.abs(p.y-pointer.y)>radius+spacing*2) continue;
-    let x=p.x,y=p.y;
-    const dx=x-pointer.x,dy=y-pointer.y,d=Math.hypot(dx,dy);
-    if(d<radius && d>0 && pointer.strength>.002){
-      const force=rippleForce(d,radius,phase);
-      x+=dx/d*force; y+=dy/d*force;
-    }
-    ctx.fillStyle=p.color; ctx.globalAlpha=p.tone;
-    ctx.fillText(p.char,x,y,spacing*1.25);
-  }
-  // Tint even multicolor font glyphs with the selected ink.
-  ctx.globalAlpha=1;
-  if(inkColor!=='source'){ctx.globalCompositeOperation='source-in'; ctx.fillRect(0,0,width,height); ctx.globalCompositeOperation='source-over';}
-  ctx.restore();
 
+// Magnify a small crop of the finished frame without repainting its glyphs.
+const hoverLens = document.createElement('canvas');
+hoverLens.className = 'art-hover-lens';
+hoverLens.setAttribute('aria-hidden','true');
+hoverLens.hidden = true;
+const lensInk = hoverLens.getContext('2d');
+let hoverFrame = 0;
+function scheduleLens() {
+  if(pointer.active && !hoverFrame) hoverFrame = requestAnimationFrame(paintArtLens);
 }
-function rippleForce(distance,radius,phase){
-  return (1-distance/radius)**2*(4+2*Math.sin(distance*.085-phase))*pointer.strength;
+function paintArtLens() {
+  hoverFrame = 0;
+  if(!pointer.active || sampleMode) return release();
+  const bitmap = viewer.open ? detailCanvas : canvas;
+  const rect = bitmap.getBoundingClientRect();
+  const x = pointer.x - rect.left, y = pointer.y - rect.top;
+  if(x < 0 || y < 0 || x >= rect.width || y >= rect.height) return release();
+  const diameter = Math.min(108, rect.width, rect.height);
+  const pixels = Math.max(1, Math.round(diameter * Math.min(devicePixelRatio || 1, 2)));
+  resizeBitmap(hoverLens, pixels, pixels);
+  const crop = diameter / 1.8;
+  const sx = bitmap.width / rect.width, sy = bitmap.height / rect.height;
+  lensInk.fillStyle = '#090909';
+  lensInk.fillRect(0, 0, pixels, pixels);
+  lensInk.drawImage(bitmap, (x-crop/2)*sx, (y-crop/2)*sy, crop*sx, crop*sy, 0, 0, pixels, pixels);
+  const parent = bitmap.parentElement;
+  if(hoverLens.parentElement !== parent) parent.append(hoverLens);
+  const bounds = parent.getBoundingClientRect();
+  hoverLens.style.width = hoverLens.style.height = diameter+'px';
+  hoverLens.style.transform = 'translate('+ (pointer.x-bounds.left-parent.clientLeft-diameter/2)+'px,'+
+    (pointer.y-bounds.top-parent.clientTop-diameter/2)+'px)';
+  hoverLens.hidden = false;
 }
 function aim(e){
-  if(drag)return;
-  const rect=e.currentTarget.getBoundingClientRect();
-  pointer.x=(e.clientX-rect.left)*width/rect.width;
-  pointer.y=(e.clientY-rect.top)*height/rect.height;
-  pointer.active=true;schedule();
+  if(drag || sampleMode)return;
+  pointer.x=e.clientX; pointer.y=e.clientY;
+  pointer.active=true; scheduleLens();
 }
-function release(){pointer.active=false;schedule();}
+function release(){pointer.active=false; hoverLens.hidden=true;}
 canvas.onpointermove=canvas.onpointerdown=aim;
 canvas.onpointerleave=canvas.onpointercancel=canvas.onblur=release;
 canvas.onpointerup=e=>{if(e.pointerType!=='mouse')release();};
@@ -186,9 +212,11 @@ canvas.onkeydown=e=>{
   const offsets={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]};
   if(!offsets[e.key])return;
   e.preventDefault();
-  if(!pointer.active){pointer.x=width/2;pointer.y=height/2;}
-  pointer.x=Math.max(0,Math.min(width,pointer.x+offsets[e.key][0]));
-  pointer.y=Math.max(0,Math.min(height,pointer.y+offsets[e.key][1]));pointer.active=true;schedule();
+  const rect=canvas.getBoundingClientRect();
+  if(!pointer.active){pointer.x=rect.left+rect.width/2;pointer.y=rect.top+rect.height/2;}
+  pointer.x=Math.max(rect.left,Math.min(rect.right-1,pointer.x+offsets[e.key][0]));
+  pointer.y=Math.max(rect.top,Math.min(rect.bottom-1,pointer.y+offsets[e.key][1]));
+  pointer.active=true;scheduleLens();
 };
 async function loadImage(file){
   if(!file)return;
@@ -252,7 +280,7 @@ expanded.onpointermove=expanded.onpointerdown=aim;
 expanded.onpointerleave=expanded.onpointercancel=expanded.onblur=release;
 expanded.onpointerup=canvas.onpointerup;
 viewport.addEventListener('scroll',schedule);
-function drawViewer(radius,phase){
+function drawViewer(){
   // Only rasterize the visible window, even at 8x zoom.
   const rect=expanded.getBoundingClientRect(), view=viewport.getBoundingClientRect();
   const vw=viewport.clientWidth,vh=viewport.clientHeight;
@@ -276,11 +304,6 @@ function drawViewer(radius,phase){
       if(motion.checked && !(source instanceof HTMLVideoElement)){
         const wave=x*.018-motionTime*1.65;
         y+=spacing*(.52*Math.sin(wave)+.22*Math.sin(wave*.55+motionTime));
-      }
-      const rx=x-pointer.x,ry=y-pointer.y,d=Math.hypot(rx,ry);
-      if(pointer.strength>.002 && d>0 && d<radius){
-        const force=rippleForce(d,radius,phase)/Math.max(1,sx);
-        x+=rx/d*force;y+=ry/d*force;
       }
       g.fillStyle=p.color;g.globalAlpha=p.tone;g.fillText(p.char,x,y,spacing*1.25);
     }

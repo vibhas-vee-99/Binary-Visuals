@@ -97,7 +97,19 @@ body:has(#viewer[open]){overflow:hidden}
 #player :is(#play,#mute,#videoFullscreen)::before{font:18px Arial,sans-serif}
 #play::before{content:'▶'}#play[data-playing=true]::before{content:'Ⅱ'}
 #mute::before{content:'🔊︎'}#mute[data-muted=true]::before{content:'🔇︎'}
-#videoFullscreen::before{content:'⛶'}
+#player #videoFullscreen {
+  position:relative; flex:0 0 36px; width:36px; height:36px;
+  padding:0; font-size:0; line-height:0; align-self:center;
+}
+#videoFullscreen::before {
+  content:''; position:absolute; inset:0; margin:auto; width:18px; height:18px;
+  background:currentColor;
+  mask:var(--fullscreen-icon) center / contain no-repeat;
+  --fullscreen-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5'/%3E%3C/svg%3E");
+}
+#viewer[open] #videoFullscreen::before {
+  --fullscreen-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5'/%3E%3C/svg%3E");
+}
 :is(.stage,#screenArea).player-idle:hover:not(:has(:focus-visible)) :is(.transport,#skipControls,.viewer-tools){opacity:0;pointer-events:none}
 @media(max-width:540px){.transport{padding-inline:4px;column-gap:1px}#videoActions button{font-size:11px;padding-inline:3px}}
 .samples{position:absolute;inset:0;background:#000}
@@ -116,19 +128,19 @@ main:not(.welcome) .samples,.welcome :is(#expand,#videoView,figcaption),.welcome
 .welcome figure{width:100%}.welcome .stage{aspect-ratio:16/9;max-height:65vh;border:0}
 .welcome .stage::before,.welcome .stage::after{display:none}
 .filmstrip,body>footer{margin-inline:var(--page-gutter);border-top:1px solid #383838}
-.filmstrip{height:100px;position:relative;border-block:2px solid #161616;background-image:url('filmstrip-original.webp');animation:film-pan 100s linear infinite}
+.filmstrip{--strip-height:clamp(112px,15vw,152px);--tile-width:calc(var(--strip-height) * 64 / 3);height:calc(var(--strip-height) + 4px);position:relative;border-block:2px solid #161616;background-image:url('filmstrip-original.webp');filter:brightness(1.12);animation:film-pan 110s linear infinite}
 .filmstrip::after{content:'';position:absolute;inset:0;background-image:url('filmstrip-ascii.webp');background-position:inherit;animation:film-style 9s linear infinite}
-.filmstrip,.filmstrip::after{background-size:2048px 96px;background-repeat:repeat-x;background-position-y:center}
-@keyframes film-pan{from{background-position-x:0}to{background-position-x:-2048px}}
+.filmstrip,.filmstrip::after{background-size:var(--tile-width) var(--strip-height);background-repeat:repeat-x;background-position-y:center}
+@keyframes film-pan{from{background-position-x:0}to{background-position-x:calc(0px - var(--tile-width))}}
 @keyframes film-style{
-  0%,30%{opacity:0;filter:grayscale(0)}
-  33.333%,63.333%{opacity:1;filter:grayscale(0)}
-  66.667%,97%{opacity:1;filter:grayscale(1)}
-  100%{opacity:0;filter:grayscale(1)}
+  0%,20%{opacity:0;filter:brightness(1.48)}
+  27%,61%{opacity:1;filter:brightness(1.48)}
+  69%,92%{opacity:1;filter:grayscale(1) brightness(1.65)}
+  100%{opacity:0;filter:grayscale(1) brightness(1.65)}
 }
 body:not(:has(main.welcome)) .filmstrip{display:none}
 body>footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 0 24px;color:#bbb;font:14px/1.5 Consolas,monospace}
-@media(prefers-reduced-motion:reduce){.filmstrip{animation:none}}
+@media(prefers-reduced-motion:reduce){.filmstrip,.filmstrip::after{animation:none}.filmstrip::after{filter:brightness(1.48)}}
 .palette{flex-wrap:wrap}
 .palette .source-colors{display:flex;gap:10px;align-items:center;width:100%;height:42px;padding:6px 12px;border:1px solid #666;border-radius:7px;font-weight:600}
 .source-colors:has(input:checked){border-color:#fff;background:#202020}
@@ -164,7 +176,44 @@ body>footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;p
 }
 .source-buttons .upload{min-height:44px;font-size:14px;padding:8px}
 .source-buttons #camera{margin-top:0}
-</style><link rel="stylesheet" href="./typography.css"></head>
+
+.welcome #captureFrame, .welcome #captureStatus { display: none; }
+.preview-tools { flex-wrap: wrap; }
+#captureStatus { margin-left: auto; font-size: .85rem; }
+.art-hover-lens { position:absolute; left:0; top:0; pointer-events:none; border-radius:50%; border:1px solid #ffffffbd; box-shadow:0 0 0 2px #0009,0 4px 16px #0008; }
+.art-hover-lens[hidden] { display:none; }
+#coffeeReminder, #coffeeThanks {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 100;
+  box-sizing: border-box;
+  width: min(19rem, calc(100vw - 2rem));
+  padding: 1rem 1.125rem;
+  border: 1px solid #414141;
+  border-radius: 16px;
+  background: #181818;
+  color: #fff;
+  box-shadow: 0 8px 32px #0005;
+}
+#coffeeReminder[hidden], #coffeeThanks[hidden] { display: none; }
+#coffeeThanks { padding-right: 3.5rem; }
+#coffeeReminder strong { display: block; padding-right: 1.75rem; font-size: 1rem; font-weight: 600; line-height: 1.5; letter-spacing: -.02em; }
+.coffee-close { position: absolute; top: .65rem; right: .65rem; width: 32px; height: 32px; padding: 0; font: 1.25rem/1 sans-serif; }
+#coffeeReminder button, #coffeeThanks button { background: white; color: black; border: 0; cursor: pointer; }
+.coffee-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .875rem; }
+#coffeeReminder .coffee-actions > :is(a, button) { appearance:none; border-radius:9999px !important; background-clip:padding-box; }
+#coffeeReminder .coffee-close, #coffeeThanks .coffee-close { appearance:none; border-radius:50% !important; }
+.coffee-actions a { min-height: 36px; display: inline-flex; gap: .4rem; align-items: center; padding: 0 .75rem; background: white; color: black; text-decoration: none; font-size: .875rem; font-weight: 600; }
+.coffee-actions svg { width: 18px; height: 18px; }
+.coffee-actions button { min-height: 36px; padding: 0 .75rem; font: inherit; font-size: .875rem; }
+.coffee-actions a:hover, #coffeeReminder button:hover, #coffeeThanks button:hover { background: #e8e8e8; }
+#coffeeReminder :focus-visible, #coffeeThanks :focus-visible { outline: 2px solid white; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  #coffeeReminder:not([hidden]) { animation: coffee-arrive .24s ease-out; }
+  @keyframes coffee-arrive { from { opacity: 0; transform: translateX(1rem); } }
+}
+</style><link rel="stylesheet" href="./typography.css?v=video-actions"></head>
 <body><main class="welcome"><header><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Binary Visuals<span class="creator-credit">Made by Vibhas Kumar<a class="header-coffee" href="https://buymeacoffee.com/vibhask" aria-label="Buy me a coffee" title="Buy me a coffee" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 8h13v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zM17 9h2a3 3 0 0 1 0 6h-2M7 3v2m4-3v3m4-2v2"/></svg></a></span><a class="github-profile" href="https://github.com/vibhas-vee-99" target="_blank" rel="noopener noreferrer" aria-label="Vibhas Kumar on GitHub (opens in a new tab)"><svg viewBox="0 0 16 16" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.66 7.66 0 0 1 8 3.96c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a></header>
 <h1>Character studio</h1><p>Turn an image or video into a field of moving characters.</p>
 <div class="privacy-banner" role="region" aria-label="Studio privacy">
@@ -175,13 +224,13 @@ body>footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;p
     <span>No media history saved by the studio.</span>
   </div>
 </div>
-<div class="layout"><div class="art-column"><figure><div class="preview-tools"><span class="caption">ASCII SLIDESHOW</span><button id="expand" type="button" aria-haspopup="dialog">Fullscreen</button></div><div class="stage"><div class="glyph-rain" aria-hidden="true"></div><div class="samples">
+<div class="layout"><div class="art-column"><figure><div class="preview-tools"><span class="caption">ASCII SLIDESHOW</span><span id="captureStatus" role="status"></span><button id="captureFrame" type="button" title="Save the current frame as a PNG">Capture</button><button id="expand" type="button" aria-haspopup="dialog">Fullscreen</button></div><div class="stage"><div class="glyph-rain" aria-hidden="true"></div><div class="samples">
 <div aria-current="true" class="knot-sample"><img src="demo-knot.webp" alt="Torus knot transforming into ASCII"><img src="sample-knot.webp" alt=""><img src="sample-knot.webp" alt=""></div>
 <div class="landscape-sample"><img src="snow-peak.jpg" alt="Snow-covered peak transforming into binary art"><img src="snow-peak-color.webp" alt=""><img src="snow-peak-mono.webp" alt=""></div>
 <div class="landscape-sample"><img src="alpine-valley.jpg" alt="Forested alpine valley transforming into binary art"><img src="alpine-valley-color.webp" alt=""><img src="alpine-valley-mono.webp" alt=""></div>
 <div><video src="demo-india.mp4" muted playsinline preload="metadata" aria-label="IndiaTales7 transforming into ASCII"></video></div>
 <div><video src="demo-coldplay.mp4" muted playsinline preload="metadata" aria-label="Hymn for the Weekend transforming into ASCII"></video></div>
-</div><div class="preview-lens" aria-hidden="true"><canvas width="240" height="240"></canvas></div><canvas tabindex="0" aria-label="Interactive character art. Move your pointer or use the arrow keys to ripple the characters."></canvas><div id="skipControls" hidden aria-label="Playback and skip controls" role="group"><button type="button" id="backFive" aria-label="Back 5 seconds">−5s</button><button id="play">Play</button><button type="button" id="aheadFive" aria-label="Forward 5 seconds">+5s</button></div><div class="transport"><div id="player" hidden role="group" aria-label="Video playback"><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Seek video"><output id="time">0:00</output><button id="mute">Mute</button><button id="videoFullscreen" type="button">Fullscreen</button></div></div></div><div id="videoActions" hidden><button id="downloadVideo" type="button">Download ASCII video</button><button id="shareVideo" type="button">Share link</button></div><span id="exportStatus" role="status"></span><figcaption><span id="source">Sample · Torus knot</span><span>Hover to ripple</span></figcaption></figure><div class="art-options" role="group" aria-label="Artwork settings"><section><label for="chars">Character set</label><input class="field" id="chars" value="01" autocomplete="off" spellcheck="false" maxlength="128"><p class="note">Use digits, letters, or symbols.</p></section>
+</div><div class="preview-lens" aria-hidden="true"><canvas width="240" height="240"></canvas></div><canvas tabindex="0" aria-label="Interactive character art. Move your pointer or use the arrow keys to magnify the characters."></canvas><div id="skipControls" hidden aria-label="Playback and skip controls" role="group"><button type="button" id="backFive" aria-label="Back 5 seconds">−5s</button><button id="play">Play</button><button type="button" id="aheadFive" aria-label="Forward 5 seconds">+5s</button></div><div class="transport"><div id="player" hidden role="group" aria-label="Video playback"><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Seek video"><output id="time">0:00</output><button id="mute">Mute</button><button id="videoFullscreen" type="button">Fullscreen</button></div></div></div><div id="videoActions" hidden><button id="downloadVideo" type="button">Download ASCII video</button></div><span id="exportStatus" role="status"></span><figcaption><span id="source">Sample · Torus knot</span><span>Hover to magnify</span></figcaption></figure><div class="art-options" role="group" aria-label="Artwork settings"><section><label for="chars">Character set</label><input class="field" id="chars" value="01" autocomplete="off" spellcheck="false" maxlength="128"><p class="note">Use digits, letters, or symbols.</p></section>
 <section><div class="row"><label for="detail">Character density</label><output for="detail" id="density">16</output></div><input id="detail" type="range" min="1" max="100" value="16"><div class="row" style="margin-top:16px"><label for="textSize">Character size</label><output id="sizeValue" for="textSize">0</output></div><input id="textSize" type="range" min="0" max="100" step="1" value="0" aria-valuetext="0 of 100, base size"><div class="row" style="margin-top:16px"><label for="brightness">ASCII brightness</label><output id="brightnessValue" for="brightness">100%</output></div><input id="brightness" type="range" min="100" max="250" step="5" value="100"></section><section><div class="row"><h2 id="paletteTitle">Ink color</h2><output id="inkName">White</output></div><div class="palette" role="radiogroup" aria-labelledby="paletteTitle"><label class="swatch" title="White" style="--ink:#ffffff"><input type="radio" name="ink" value="#ffffff" aria-label="White" checked><span></span></label><label class="swatch" title="Terminal green" style="--ink:#48ff70"><input type="radio" name="ink" value="#48ff70" aria-label="Terminal green"><span></span></label><label class="swatch" title="Cyan" style="--ink:#43ddff"><input type="radio" name="ink" value="#43ddff" aria-label="Cyan"><span></span></label><label class="swatch" title="Amber" style="--ink:#ffba4a"><input type="radio" name="ink" value="#ffba4a" aria-label="Amber"><span></span></label><label class="swatch" title="Violet" style="--ink:#c49aff"><input type="radio" name="ink" value="#c49aff" aria-label="Violet"><span></span></label><label class="swatch source-colors" title="Use colors from your image or video" style="--ink:linear-gradient(135deg,#ffab53,#fa5db2,#56d8e7)"><input type="radio" name="ink" value="source" aria-label="Source colors"><span></span>Source colors</label></div><label class="motion-toggle"><input id="motion" type="checkbox" checked>Animate characters</label></section></div></div>
 <aside aria-label="Media controls"><section><h2>Source media</h2><label class="upload" id="upload"><input id="file" type="file" aria-label="Upload image or video"><span>Upload image or video</span><span aria-hidden="true">＋</span></label><div class="source-buttons"><button type="button" class="upload" id="camera" aria-describedby="cameraHint" aria-pressed="false">Start camera</button><span id="cameraHint" role="tooltip">See your camera turn into ASCII art live.</span><button type="button" id="flipCamera" class="upload" hidden>Switch to front camera</button></div><p class="note" role="status" id="message">Drop an image or a video up to 10 minutes onto the preview.</p>
 <fieldset id="videoView"><legend>Image view</legend><label><input type="radio" name="videoView" value="ascii" checked> ASCII</label><label><input type="radio" name="videoView" value="original"> Original</label><label for="liveSize">Live ASCII resolution</label><select id="liveSize"><option value="0">Original · source resolution</option><option value="1080">Full HD · 1080p</option><option value="2160">4K UHD · 2160p</option></select><div id="exportSize" hidden><label for="resolution">Export size</label><select id="resolution"><option value="0">Preview size</option><option value="1080">Full HD · 1080p</option><option value="2160">4K UHD · 2160p</option></select></div></fieldset>
@@ -189,8 +238,69 @@ body>footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;p
 </aside></div></main>
 <div class="filmstrip" aria-hidden="true"></div>
 <footer><a class="footer-github" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer" aria-label="Play a surprise video (opens in a new tab)" aria-describedby="github-hint"><span id="github-hint" role="tooltip">Head over for more exciting projects</span><svg viewBox="0 0 16 16" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.66 7.66 0 0 1 8 3.96c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a><span>Modified <time datetime="2026-12">December 2026</time></span></footer>
+<section id="coffeeReminder" hidden aria-label="Support Binary Visuals">
+  <strong>Enjoying Binary Visuals?</strong>
+  <button class="coffee-close" type="button" aria-label="Close coffee reminder until reload" title="Close until reload">×</button>
+  <div class="coffee-actions">
+    <a href="https://buymeacoffee.com/vibhask" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h13v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM16 10h2a3 3 0 0 1 0 6h-2M6 4v2m4-3v3m4-2v2"/></svg>Buy me a coffee</a>
+    <button class="coffee-later" type="button">Later</button>
+  </div>
+</section>
+<div id="coffeeThanks" hidden>
+  <span role="status"></span>
+  <button class="coffee-close" type="button" aria-label="Close thank-you message">×</button>
+</div>
+<script>
+(() => {
+  const reminder = document.getElementById('coffeeReminder');
+  const thanks = document.getElementById('coffeeThanks');
+  const thanksMessage = thanks.querySelector('[role="status"]');
+  function hideThanks() {
+    thanks.hidden = true;
+    thanksMessage.textContent = '';
+  }
+  thanks.querySelector('.coffee-close').addEventListener('click', hideThanks);
+  let remaining = 10_000;
+  let startedAt;
+  let timer;
+  let dismissals = 0;
+  function scheduleReminder() {
+    if (document.readyState !== 'complete' || document.hidden || timer !== undefined || !reminder.hidden || dismissals >= 3) return;
+    startedAt = performance.now();
+    timer = setTimeout(() => {
+      timer = undefined;
+      reminder.hidden = false;
+    }, remaining);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+      remaining = Math.max(0, remaining - (performance.now() - startedAt));
+    } else {
+      scheduleReminder();
+    }
+  });
+  reminder.querySelector('.coffee-later').addEventListener('click', () => {
+    reminder.hidden = true;
+    thanks.hidden = false;
+    thanksMessage.textContent = 'Thanks! Your feedback matters.';
+    setTimeout(hideThanks, 4000);
+    dismissals += 1;
+    remaining = (60 + Math.floor(Math.random() * 241)) * 1000;
+    scheduleReminder();
+  });
+  function closeForVisit() {
+    dismissals = 3;
+    reminder.hidden = true;
+  }
+  reminder.querySelector('.coffee-close').addEventListener('click', closeForVisit);
+  reminder.querySelector('a').addEventListener('click', closeForVisit);
+  window.addEventListener('load', scheduleReminder, { once: true });
+})();
+</script>
 <dialog id="viewer" aria-label="Fullscreen character art">
 <div id="screenArea"><div id="viewport" tabindex="0" aria-label="Scrollable enlarged artwork"><canvas id="expanded" role="img" aria-label="Enlarged character art"></canvas></div></div>
 <div class="viewer-tools"><label for="zoomSlider">Zoom</label><input id="zoomSlider" type="range" min="100" max="300" value="100" step="1"><output id="zoomLevel" for="zoomSlider">100%</output><button id="closeViewer" autofocus>Exit fullscreen</button></div>
 </dialog>
-<script src="source-ink.js"></script><script src="studio.js"></script><script src="video.js"></script></body></html>
+<script src="ascii-mapping.js?v=a31098660a"></script><script src="source-ink.js?v=bb91028823"></script><script src="studio.js?v=e593806c4a"></script><script src="video.js?v=cd7f0823cb"></script></body></html>

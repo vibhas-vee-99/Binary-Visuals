@@ -2,12 +2,10 @@
 globalThis.sourceInk = (() => {
   const hues = new Array(32768);
   return (pixels, offset) => {
-    const r=pixels[offset]>>3, g=pixels[offset+1]>>3, b=pixels[offset+2]>>3;
+    const scale=31/Math.max(1,pixels[offset],pixels[offset+1],pixels[offset+2]);
+    const r=Math.round(pixels[offset]*scale), g=Math.round(pixels[offset+1]*scale), b=Math.round(pixels[offset+2]*scale);
     const key=(r<<10)|(g<<5)|b;
-    if (!hues[key]) {
-      const scale=255/Math.max(1,r,g,b);
-      hues[key]='rgb('+Math.round(r*scale)+' '+Math.round(g*scale)+' '+Math.round(b*scale)+')';
-    }
+    if (!hues[key]) hues[key]='rgb('+Math.round(r*255/31)+' '+Math.round(g*255/31)+' '+Math.round(b*255/31)+')';
     return hues[key];
   };
 })();

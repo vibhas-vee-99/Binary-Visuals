@@ -164,7 +164,7 @@ function stopClip() {
   $('#videoView input[value="ascii"]').checked=true;
   $('#expand').hidden = false;
   $('#closeViewer').hidden = false;
-  forgetSharedFile();
+  clearExportCache();
 }
 function advanceVideo(now) {
   mediaFrame = 0;
@@ -263,7 +263,7 @@ $('#videoView').onchange = event => {
     return;
   }
   clip.hidden = event.target.value !== 'original';
-  forgetSharedFile();
+  clearExportCache();
   updateDownloadLabel();
   schedule();
 };
@@ -310,17 +310,15 @@ const downloadButton = $('#downloadVideo');
 function updateDownloadLabel() {
   if(!activeExport) downloadButton.textContent=clip && !clip.hidden ? 'Download enhanced video' : 'Download ASCII video';
 }
-const shareButton = $('#shareVideo');
 const exportStatus = $('#exportStatus');
 let clipFile = null;
 let cachedExport = null;
-function forgetSharedFile() {
+function clearExportCache() {
   cachedExport = null;
-  shareButton.textContent = 'Share link';
   exportStatus.textContent = '';
 }
 for (const control of [$('#chars'), $('#detail'), $('#textSize'), $('#brightness'), $('.palette'), motion, $('#resolution')]) {
-  control.addEventListener('input', forgetSharedFile);
+  control.addEventListener('input', clearExportCache);
 }
 function jump(seconds) {
   if (clip && !activeExport) clip.currentTime = Math.max(0, Math.min(clip.duration, clip.currentTime + seconds));
@@ -341,40 +339,11 @@ function exportSettings(edge = Number($('#resolution').value)) {
   const even = n => Math.max(2, Math.round(n/2)*2);
   const dimensions={w:even(clip.videoWidth*scale), h:even(clip.videoHeight*scale)};
   if(!clip.hidden)return {...dimensions,original:true,sourceWidth:clip.videoWidth,sourceHeight:clip.videoHeight};
-  return {...dimensions, cols:sample.width, rows:sample.height,
+  const stageAspect=width/height, sourceAspect=clip.videoWidth/clip.videoHeight;
+  return {w:dimensions.w,h:even(dimensions.w/stageAspect),sourceAspect,stageAspect,cols:sample.width,rows:sample.height,
     chars:$('#chars').value, color:inkColor, brightness:Number($('#brightness').value)/100, wave:motion.checked};
 }
-shareButton.onclick = async () => {
-  if (!clip) return;
-  const hosted = location.protocol === 'https:' && !['localhost','127.0.0.1','[::1]'].includes(location.hostname);
-  if (!hosted && !navigator.canShare?.({files:[new File([''],'clip.mp4',{type:'video/mp4'})]})) {
-    exportStatus.textContent='This preview runs on your device. Use Download to send the video as a file.';
-    return;
-  }
-  const key = JSON.stringify(exportSettings());
-  if (cachedExport?.key !== key) { await exportClip(true); return; }
-  const file = cachedExport.file;
-  try {
-    if (file.size <= 768*1024 && hosted) {
-      const reader = new FileReader();
-      const data = new Promise((resolve,reject) => {reader.onload=()=>resolve(reader.result); reader.onerror=reject;});
-      reader.readAsDataURL(file);
-      const url=new URL('watch.html', location.href);
-      url.hash=(await data).split(',')[1];
-      await navigator.clipboard.writeText(url.href);
-      exportStatus.textContent='Video link copied. The link contains the exported clip.';
-    } else if (navigator.canShare?.({files:[file]})) {
-      await navigator.share({files:[file]});
-      exportStatus.textContent='Video shared as a file.';
-    } else {
-      downloadFile(file);
-      exportStatus.textContent='This clip is too large for a self-contained link. Downloaded the file to share.';
-    }
-  } catch (error) {
-    exportStatus.textContent=error.name==='AbortError'?'Sharing canceled.':'Could not share. Use Download to save the video.';
-  }
-};
-downloadButton.onclick = () => exportClip(false);
+downloadButton.onclick = exportClip;
 function backgroundEncode(file, options, fallback, signal, onProgress) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
@@ -395,7 +364,7 @@ function backgroundEncode(file, options, fallback, signal, onProgress) {
     worker.postMessage({file, options, fallback});
   });
 }
-async function exportClip(forSharing) {
+async function exportClip() {
   if (activeExport) { activeExport.abort(); return; }
   if (!clip) return;
   const options=exportSettings(), key=JSON.stringify(options);
@@ -403,7 +372,6 @@ async function exportClip(forSharing) {
   const video=clip, controller=new AbortController();
   const filename=$('#source').textContent.replace(/\.[^.]+$/, '');
   activeExport=controller;
-  shareButton.disabled=true;
   downloadButton.textContent='Cancel export';
   const fallback=$('#resolution').value==='2160' ? exportSettings(1080) : null;
   try {
@@ -426,16 +394,12 @@ async function exportClip(forSharing) {
     const extension=blob.type.includes('webm')?'webm':'mp4';
     const file=new File([blob],filename+(options.original?'-enhanced.':'-ascii.')+extension,{type:blob.type});
     cachedExport={key,file};
-    if(forSharing){
-      exportStatus.textContent='Export ready. Select Share link to share it.';
-    } else {
-      downloadFile(file);
-      exportStatus.textContent='Download ready · '+size;
-    }
+    downloadFile(file);
+    exportStatus.textContent='Download ready · '+size;
   } catch(error){
     if(clip===video) exportStatus.textContent=controller.signal.aborted?'Export canceled.':('Export failed. '+error.message);
   } finally {
-    activeExport=null; shareButton.disabled=false;
+    activeExport=null;
     updateDownloadLabel();
   }
 }

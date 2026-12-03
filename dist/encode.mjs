@@ -36,42 +36,32 @@ function frameRenderer(options) {
 }
 
 import './source-ink.js';
-export function artwork({w,h,cols,rows,chars,color,wave,brightness=1}) {
+import './ascii-mapping.js';
+export function artwork({w,h,cols,rows,chars,color,wave,brightness=1,sourceAspect=w/h,stageAspect=w/h}) {
   const sampler=new OffscreenCanvas(cols,rows).getContext('2d',{willReadFrequently:true});
   const surface=new OffscreenCanvas(w,h);
   const ink=surface.getContext('2d',{alpha:false});
   const cellW=w/cols, cellH=h/rows;
-  const glyphs=Array.from(chars).map(char=>{
+  const palette=asciiMapping.palette(chars);
+  const bounds=asciiMapping.fit(sourceAspect,stageAspect,cols,rows);
+  sampler.imageSmoothingQuality="high";
+  const glyphs=palette.chars.map(char=>{
     const tile=new OffscreenCanvas(Math.ceil(cellW*1.4),Math.ceil(cellH*1.3));
     const ctx=tile.getContext('2d');
     ctx.font='600 '+(cellW*1.62)+'px monospace';
     ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle=color;
     ctx.fillText(char,tile.width/2,tile.height/2,cellW*1.25);
     ctx.globalCompositeOperation='source-in'; ctx.fillRect(0,0,tile.width,tile.height);
-    const rgba=ctx.getImageData(0,0,tile.width,tile.height).data;
-    let coverage=0;
-    for(let i=3;i<rgba.length;i+=4) coverage+=rgba[i];
-    return {tile,char,coverage:coverage/(255*tile.width*tile.height)};
-  }).sort((a,b)=>a.coverage-b.coverage);
-
-  const ramp=new Array(256);
-  if(glyphs.length){
-    const min=glyphs[0].coverage, range=glyphs[glyphs.length-1].coverage-min;
-    let g=0;
-    for(let bin=0;bin<256;bin++){
-      const target=min+range*bin/255;
-      while(g+1<glyphs.length && target>(glyphs[g].coverage+glyphs[g+1].coverage)/2) g++;
-      ramp[bin]=glyphs[g];
-    }
-  }
+    return {tile,char};
+  });
   const light=new Float32Array(cols*rows);
   const histogram=new Uint32Array(256), tones=new Float32Array(256);
   const lowRank=Math.ceil(light.length*.01), highRank=Math.ceil(light.length*.99);
   const bins=new Uint8Array(light.length);
-  let firstFrame=true;
+  let firstFrame=true, smoothLow=0, smoothHigh=255, previousTime=0;
   return frame=>{
     sampler.clearRect(0,0,cols,rows);
-    frame.draw(sampler,0,0,cols,rows);
+    frame.draw(sampler,...bounds);
     const pixels=sampler.getImageData(0,0,cols,rows).data;
     histogram.fill(0);
     for(let i=0;i<light.length;i++){
@@ -86,8 +76,14 @@ export function artwork({w,h,cols,rows,chars,color,wave,brightness=1}) {
       if(count<lowRank) low=bin+1;
       if(count>=highRank){high=bin; break;}
     }
+    const elapsed=frame.timestamp-previousTime;
+    const reset=firstFrame || elapsed<0 || elapsed>1 || (Math.abs(low-smoothLow)+Math.abs(high-smoothHigh)>140);
+    const mix=reset ? 1 : -Math.expm1(-elapsed/.28);
+    smoothLow+=(low-smoothLow)*mix;
+    smoothHigh+=(high-smoothHigh)*mix;
+    previousTime=frame.timestamp;
     for(let bin=0;bin<256;bin++){
-      const stretched=high>low ? (bin-low)/(high-low) : bin/255;
+      const stretched=smoothHigh-smoothLow>=1 ? (bin-smoothLow)/(smoothHigh-smoothLow) : bin/255;
       tones[bin]=Math.pow(Math.max(0,Math.min(1,stretched)),.82);
     }
     for(let i=0;i<light.length;i++){
@@ -95,7 +91,7 @@ export function artwork({w,h,cols,rows,chars,color,wave,brightness=1}) {
       // Follow high-contrast motion quickly while damping small fluctuations.
       const delta=current-light[i];
       const blend=Math.min(.94,.54+Math.abs(delta));
-      light[i]=firstFrame ? current : light[i]+blend*delta;
+      light[i]=reset ? current : light[i]+blend*delta;
     }
     firstFrame=false;
     ink.globalAlpha=1; ink.fillStyle='#000'; ink.fillRect(0,0,w,h);
@@ -113,7 +109,7 @@ export function artwork({w,h,cols,rows,chars,color,wave,brightness=1}) {
         const tone=Math.min(1,baseTone*brightness);
         // A moving glyph keeps its identity. Only its opacity follows the video.
         const seed=Math.imul(x-steps,73856093)^Math.imul(y,19349663);
-        const glyph=wave ? glyphs[((seed^(seed>>>13))>>>0)%glyphs.length] : ramp[Math.round(tone*255)];
+        const glyph=wave ? glyphs[((seed^(seed>>>13))>>>0)%glyphs.length] : glyphs[palette.ramp[Math.round(tone*255)]];
         ink.globalAlpha=tone;
         const px=(x+.5+fraction)*cellW,py=(y+.5)*cellH;
         if(color==='source'){
