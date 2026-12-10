@@ -6,16 +6,19 @@ const sample = document.createElement('canvas');
 const sampler = sample.getContext('2d', {willReadFrequently:true});
 const resting = document.createElement('canvas');
 const ink = resting.getContext('2d');
+const motionMask=document.createElement('canvas');
+const maskInk=motionMask.getContext('2d');
 const pointer = {x:0, y:0, active:false};
 let source = null;
 let sampleMode = true;
 let originalImage=false;
-$('#liveSize').onchange=rebuild;
 let points = [], width = 0, height = 0, spacing = 6, frame = 0, lastTime = 0, uploadId = 0;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let motionPaused = false;
 
 let inkColor=$('input[name="ink"]:checked').value;
 const motion=$('#motion');
+const artMotion=$('#artMotion');
 motion.checked=!reducedMotion.matches;
 let motionTime=0;
 
@@ -27,19 +30,26 @@ function resizeBitmap(bitmap,w,h) {
 // Lift binary midtones without turning the black background gray.
 const previewTones=Float32Array.from({length:256},(_,i)=>Math.pow(i/255,.82));
 let luminance=new Float32Array(0);
+let texturedPhoto = null;
+let recording = null;
+let recordingSource = null;
 function rebuild() {
   $('main').classList.toggle('welcome',sampleMode);
   $('.preview-tools .caption').textContent=sampleMode?'ASCII SLIDESHOW':'LIVE PREVIEW';
+  const uploadedVideo = source instanceof HTMLVideoElement && !source.srcObject;
+  $('#recordWebm').hidden = sampleMode || uploadedVideo;
+  if (recording && (source !== recordingSource || sampleMode) && recording.state === 'recording') recording.stop();
   if(sampleMode)return;
   const isVideo=source instanceof HTMLVideoElement;
   if(isVideo && source.readyState<2) return;
   width=canvas.clientWidth; height=canvas.clientHeight;
   if (!width || !height) return;
-  const edge=Number($('#liveSize').value);
+  const edge=isVideo ? 1080 : 0;
   const srcW=isVideo?source.videoWidth:source.width, srcH=isVideo?source.videoHeight:source.height;
   const touchPreview=!isVideo && matchMedia("(pointer: coarse)").matches;
   const displayScale=Math.min(1,Math.max(width/srcW,height/srcH)*Math.min(devicePixelRatio,2),4096/Math.max(srcW,srcH));
-  const liveScale=edge===0 ? (touchPreview?displayScale:1) : Math.min(edge*16/9/Math.max(srcW,srcH),edge/Math.min(srcW,srcH));
+  const defaultScale=touchPreview ? displayScale : 1;
+  const liveScale=edge===0 ? defaultScale : Math.min(edge*16/9/Math.max(srcW,srcH),edge/Math.min(srcW,srcH));
   // The visible 1–100 scale spans 120% to 1000% of the reference grid density.
   const level=Number($('#detail').value);
   const densityPercent=120+(level-1)*(1000-120)/99;
@@ -50,46 +60,76 @@ function rebuild() {
   const columns=Math.max(1,Math.floor(width/spacing)), rows=Math.max(1,Math.floor(height/(spacing*1.65)));
   resizeBitmap(sample,columns,rows);
   sampler.clearRect(0,0,columns,rows);
-  const sw=isVideo?source.videoWidth:source.width, sh=isVideo?source.videoHeight:source.height;
   sampler.imageSmoothingQuality='high';
-  sampler.drawImage(source,...asciiMapping.fit(sw/sh,width/height,columns,rows));
+  sampler.drawImage(source,...asciiMapping.fit(srcW/srcH,width/height,columns,rows));
   const data=sampler.getImageData(0,0,columns,rows).data;
   const {chars,ramp}=asciiMapping.palette($('#chars').value);
-  const brightness=Number($('#brightness').value)/100;
+  const brightness=Number($('#brightness').value) * 0.08;
   if(luminance.length!==columns*rows)luminance=new Float32Array(columns*rows);
   for(let cell=0;cell<luminance.length;cell++) {
     const i=cell*4;
     luminance[cell]=(data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722)*data[i+3]/65025;
   }
+  const gamma = Number($('#gamma').value);
+  const invert = $('#invertLuma').checked;
+  const depth = Number($('#textureDepth').value) / 100;
+  if (gamma !== 1 || invert || depth) {
+    luminance = asciiEffects.transform(luminance, columns, rows, gamma, invert, depth);
+    if (invert || depth) {
+      for (let i=0; i<luminance.length; i++) if (!data[i*4+3]) luminance[i]=0;
+    }
+  }
+  texturedPhoto = null;
+  if (!isVideo && depth) {
+    texturedPhoto = document.createElement('canvas');
+    const scale = Math.min(1, 1920 / Math.max(srcW, srcH));
+    texturedPhoto.width = Math.round(srcW * scale);
+    texturedPhoto.height = Math.round(srcH * scale);
+    const photo = texturedPhoto.getContext('2d');
+    photo.drawImage(source, 0, 0, texturedPhoto.width, texturedPhoto.height);
+    const image = photo.getImageData(0, 0, texturedPhoto.width, texturedPhoto.height);
+    const light = new Float32Array(image.data.length / 4);
+    for (let i=0;i<light.length;i++) light[i]=(.2126*image.data[i*4]+.7152*image.data[i*4+1]+.0722*image.data[i*4+2])/255;
+    const relief = asciiEffects.transform(light, texturedPhoto.width, texturedPhoto.height, 1, false, depth);
+    for (let i=0;i<light.length;i++) {
+      const gain = light[i] > 0 ? relief[i]/light[i] : 1;
+      for (let c=0;c<3;c++) image.data[i*4+c] *= gain;
+    }
+    photo.putImageData(image,0,0);
+  }
   let pointCount=0;
-  const paintInline=!isVideo || !viewer.open;
+  const paintInline=!isVideo || !viewer.open || !!recording;
   resizeBitmap(resting,Math.max(1,Math.round(srcW*liveScale)),Math.max(1,Math.round(srcH*liveScale)));
   ink.setTransform(resting.width/width,0,0,resting.height/height,0,0);
   if(paintInline)ink.clearRect(0,0,width,height);
   ink.fillStyle=inkColor; ink.font='600 '+spacing*1.62+'px monospace';
   ink.textAlign='center'; ink.textBaseline='middle';
-  for(let y=0;y<rows && chars.length;y++) {
-   const travel=isVideo && motion.checked ? source.currentTime*(1.8+(y%5)*.14) : 0;
-   const steps=Math.floor(travel), fraction=travel-steps;
-   for(let x=isVideo?-1:0;x<columns;x++) {
-    const col=Math.max(0,x), i=y*columns+col;
-    const light=luminance[i]+(luminance[y*columns+Math.min(columns-1,x+1)]-luminance[i])*fraction;
-    if(light<=.005) continue;
+  const videoRain = isVideo && motion.checked && artMotion.value==='rain';
+  const animateVideo = isVideo && motion.checked;
+  const vertical=artMotion.value!=='horizontal';
+  for(let y=isVideo && vertical?-1:0;y<rows && chars.length;y++) {
+   for(let x=isVideo && !vertical?-1:0;x<columns;x++) {
+    const col=Math.max(0,x), row=Math.max(0,y), i=row*columns+col;
+    const travel=animateVideo ? asciiEffects.travel(artMotion.value,x,y,source.currentTime) : 0;
+    const steps=Math.floor(travel), fraction=travel-steps;
+    const next=vertical ? Math.min(rows-1,row+1)*columns+col : row*columns+Math.min(columns-1,col+1);
+    const light=luminance[i]+(luminance[next]-luminance[i])*fraction;
     const neighbors=(luminance[col>0?i-1:i]+luminance[col+1<columns?i+1:i]+
-      luminance[y>0?i-columns:i]+luminance[y+1<rows?i+columns:i])/4;
+      luminance[row>0?i-columns:i]+luminance[row+1<rows?i+columns:i])/4;
     const sharpened=Math.max(0,Math.min(1,light+.5*(light-neighbors)));
     if(sharpened<.025) continue;
     const tone=Math.min(1,previewTones[Math.round(sharpened*255)]*brightness);
-    const seed=Math.imul(x-steps,73856093)^Math.imul(y,19349663);
-    const char=isVideo && motion.checked ? chars[((seed^(seed>>>13))>>>0)%chars.length] : chars[ramp[Math.round(tone*255)]];
-    const px=(x+.5+fraction)*width/columns, py=(y+.5)*height/rows;
+    const seed=Math.imul(x-(vertical?0:steps),73856093)^Math.imul(y-(vertical?steps:0),19349663);
+    const char=animateVideo ? chars[((seed^(seed>>>13))>>>0)%chars.length] : chars[ramp[Math.round(tone*255)]];
+    const px=(x+.5+(vertical?0:fraction))*width/columns, py=(y+.5+(vertical?fraction:0))*height/rows;
     const color=inkColor==='source'?sourceInk(data,i*4):inkColor;
+    const opacity = videoRain ? tone * asciiEffects.rain(col,y,rows,source.currentTime) : tone;
     const point=points[pointCount] || (points[pointCount]={});
     pointCount++;
-    point.x=px;point.y=py;point.char=char;point.tone=tone;point.color=color;
+    point.x=px;point.y=py;point.char=char;point.tone=opacity;point.color=color;
     if(!paintInline)continue;
     ink.fillStyle=color;
-    ink.globalAlpha=tone;
+    ink.globalAlpha=opacity;
     ink.fillText(char,px,py,spacing*1.25);
    }
   }
@@ -99,39 +139,12 @@ function rebuild() {
   ink.globalCompositeOperation='source-over';
   schedule();
 }
-let captureStatusTimer;
-$('#captureFrame').onclick = () => {
-  if (sampleMode || !source) return;
-  const originalVideo = source instanceof HTMLVideoElement && !source.hidden;
-  const frame = document.createElement('canvas');
-  frame.width = originalVideo ? source.videoWidth : canvas.width;
-  frame.height = originalVideo ? source.videoHeight : canvas.height;
-  const context = frame.getContext('2d', {alpha:false});
-  const status = $('#captureStatus');
-  clearTimeout(captureStatusTimer);
-  try {
-    context.drawImage(originalVideo ? source : canvas, 0, 0);
-    frame.toBlob(blob => {
-      if (!blob) {
-        status.textContent = 'Could not capture this frame.';
-        return;
-      }
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      downloadFile(new File([blob], 'binary-visuals-' + stamp + '.png', {type:'image/png'}));
-      status.textContent = 'PNG download started';
-      clearTimeout(captureStatusTimer);
-      captureStatusTimer = setTimeout(() => { status.textContent = ''; }, 4000);
-    }, 'image/png');
-  } catch {
-    status.textContent = 'Could not capture this frame.';
-  }
-};
 function schedule(){if(!frame) frame=requestAnimationFrame(draw);}
 function draw(time){
   frame=0;
   if(sampleMode)return;
   const dt=Math.min(50,time-lastTime); lastTime=time;
-  if(viewer.open && source instanceof HTMLVideoElement){
+  if(viewer.open && source instanceof HTMLVideoElement && !recording){
     drawViewer();
     scheduleLens();
     return;
@@ -141,29 +154,48 @@ function draw(time){
   ctx.setTransform(resting.width/width,0,0,resting.height/height,0,0);
   ctx.clearRect(0,0,width,height);
   if(originalImage){
-    ctx.drawImage(source,0,0,width,height);
+    ctx.drawImage(texturedPhoto || source,0,0,width,height);
     if(viewer.open)drawViewer();
     scheduleLens();
     return;
   }
-  const moving=motion.checked && (!(source instanceof HTMLVideoElement) || !source.paused);
-  if(moving && !(source instanceof HTMLVideoElement)){
+  const moving = motion.checked && !(source instanceof HTMLVideoElement);
+  if(moving){
     motionTime+=dt*.001;
-    // Move narrow columns of cached glyphs in a traveling wave.
-    const scale=resting.width/width;
-    const strip=Math.max(1,Math.round(spacing*5*scale));
-    for(let x=0;x<resting.width;x+=strip){
-      const band=Math.min(strip,resting.width-x);
-      const phase=x/scale*.018-motionTime*1.65;
-      const shift=spacing*(.52*Math.sin(phase)+.22*Math.sin(phase*.55+motionTime));
-      ctx.drawImage(resting,x,0,band,resting.height,x/scale,shift,band/scale,height);
+    // Shift cached rows/columns; never rasterize every photo glyph per frame.
+    const vertical=artMotion.value!=='horizontal';
+    const count=vertical?sample.width:sample.height;
+    const cellW=width/sample.width, cellH=height/sample.height;
+    for(let band=0;band<count;band++){
+      const travel=asciiEffects.travel(artMotion.value,vertical?band:0,vertical?0:band,motionTime);
+      const fraction=travel-Math.floor(travel);
+      if(vertical){
+        const sx=band*resting.width/count, sw=resting.width/count;
+        ctx.drawImage(resting,sx,0,sw,resting.height,band*cellW,fraction*cellH,cellW,height);
+      }else{
+        const sy=band*resting.height/count, sh=resting.height/count;
+        ctx.drawImage(resting,0,sy,resting.width,sh,fraction*cellW,band*cellH,width,cellH);
+      }
+    }
+    if(artMotion.value==='rain'){
+      resizeBitmap(motionMask,sample.width,33);
+      maskInk.clearRect(0,0,motionMask.width,motionMask.height);
+      for(let x=0;x<sample.width;x++){
+        for(let stop=0;stop<33;stop++){
+          maskInk.fillStyle=`rgba(0,0,0,${asciiEffects.rain(x,stop/32*sample.height,sample.height,motionTime)})`;
+          maskInk.fillRect(x,stop,1,1);
+        }
+      }
+      ctx.save();ctx.globalCompositeOperation='destination-in';
+      ctx.drawImage(motionMask,0,0,width,height);
+      ctx.restore();
     }
   }else{
     ctx.drawImage(resting,0,0,width,height);
   }
   if(viewer.open) drawViewer();
   scheduleLens();
-  if(moving && !(source instanceof HTMLVideoElement)) schedule();
+  if(moving) schedule();
 }
 
 // Magnify a small crop of the finished frame without repainting its glyphs.
@@ -230,7 +262,6 @@ async function loadImage(file){
     }); if(id!==uploadId)return;
     stopClip(); source=img; sampleMode=false;
     $('#videoView').hidden=false;
-    $('#exportSize').hidden=true;
     $('#videoView input[value="ascii"]').checked=true;
     $('figure').style.setProperty('--aspect',img.naturalWidth/img.naturalHeight); rebuild(); $('#source').textContent=file.name;
     $('#message').textContent='Image loaded. Choose another anytime.';
@@ -254,12 +285,35 @@ $('.palette').onchange=e=>{
   $('#inkName').textContent=e.target.getAttribute('aria-label');
   rebuild();
 };
+const rgbChannels = [$('#rgbRed'), $('#rgbGreen'), $('#rgbBlue')];
+function applyCustomInk() {
+  const color = '#' + rgbChannels.map(input => Number(input.value).toString(16).padStart(2, '0')).join('');
+  const radio = $('#customInk');
+  radio.value = color;
+  radio.checked = true;
+  radio.parentElement.style.setProperty('--ink', color);
+  $('#rgbPicker').value = color;
+  radio.dispatchEvent(new Event('change', {bubbles:true}));
+  radio.dispatchEvent(new Event('input', {bubbles:true}));
+}
+$('#rgbPicker').oninput = event => {
+  rgbChannels.forEach((input, index) => {
+    input.value = parseInt(event.target.value.slice(1 + index * 2, 3 + index * 2), 16);
+  });
+  applyCustomInk();
+};
+for (const input of rgbChannels) {
+  input.oninput = () => {
+    if (rgbChannels.every(channel => channel.value !== '' && channel.validity.valid)) applyCustomInk();
+  };
+}
 motion.onchange=rebuild;
 reducedMotion.addEventListener('change',e=>{motion.checked=!e.matches;schedule();});
 $('#chars').oninput=rebuild;
 $('#detail').oninput=e=>{$('#density').textContent=e.target.value;rebuild();};
 $('#brightness').oninput=e=>{
-  $('#brightnessValue').textContent=e.target.value+'%';
+  $('#brightnessValue').textContent=e.target.value;
+  e.target.setAttribute('aria-valuetext', e.target.value+' of 100, '+Number(e.target.value)*8+'% brightness');
   rebuild();
 };
 $('#textSize').oninput=e=>{
@@ -281,7 +335,7 @@ expanded.onpointerleave=expanded.onpointercancel=expanded.onblur=release;
 expanded.onpointerup=canvas.onpointerup;
 viewport.addEventListener('scroll',schedule);
 function drawViewer(){
-  // Only rasterize the visible window, even at 8x zoom.
+  // Only rasterize the visible window when zooming.
   const rect=expanded.getBoundingClientRect(), view=viewport.getBoundingClientRect();
   const vw=viewport.clientWidth,vh=viewport.clientHeight;
   if(!vw || !vh || !rect.width || !rect.height)return;
@@ -294,17 +348,15 @@ function drawViewer(){
   g.save();g.translate(dx,dy);g.scale(sx,sy);
   g.beginPath();g.rect(0,0,width,height);g.clip();
   if(originalImage || (source instanceof HTMLVideoElement && !source.hidden)){
-    g.drawImage(source,0,0,width,height);
+    g.drawImage(texturedPhoto || source,0,0,width,height);
+  }else if(!(source instanceof HTMLVideoElement)){
+    g.drawImage(canvas,0,0,width,height);
   }else{
     g.fillStyle=inkColor;g.font=ink.font;g.textAlign='center';g.textBaseline='middle';
     const spread=spacing*2+6;
     for(const p of points){
       let x=p.x,y=p.y;
       if(x < -dx/sx-spread || x > (vw-dx)/sx+spread || y < -dy/sy-spread || y > (vh-dy)/sy+spread)continue;
-      if(motion.checked && !(source instanceof HTMLVideoElement)){
-        const wave=x*.018-motionTime*1.65;
-        y+=spacing*(.52*Math.sin(wave)+.22*Math.sin(wave*.55+motionTime));
-      }
       g.fillStyle=p.color;g.globalAlpha=p.tone;g.fillText(p.char,x,y,spacing*1.25);
     }
   }
@@ -334,11 +386,8 @@ function sizeViewer(nextZoom=zoom, anchor=null) {
 $('#expand').onclick=async()=>{
   release();
   expanded.width=resting.width; expanded.height=resting.height;
-  expanded.getContext('2d').drawImage(resting,0,0);
   $('#screenArea').append($('#skipControls'));
   $('#screenArea').append($('.transport'));
-  $('.viewer-tools').append($('#videoActions'));
-  viewer.append($('#exportStatus'));
   $('#videoFullscreen').textContent='Exit fullscreen';
   $('#closeViewer').hidden=!$('#player').hidden;
   viewer.showModal(); sizeViewer(1); schedule();
@@ -374,7 +423,6 @@ viewer.onclose=()=>{
   release();
   stage.append($('#skipControls'));
   stage.append($('.transport'));
-  stage.after($('#videoActions'), $('#exportStatus'));
   if(nativeActive && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   nativeActive=false; drag=null; viewport.classList.remove('dragging');
   $('#videoFullscreen').textContent='Fullscreen';
@@ -446,6 +494,7 @@ function showSlide(index,swipeDirection){
     slide.setAttribute('aria-current',String(slide===current));
     slide.setAttribute('aria-hidden',String(slide!==current));
   }
+  if(motionPaused) return;
   if(previous!==current && !reducedMotion.matches){
     const axis=swipeDirection ? 'translateX' : autoEntrances[slideIndex];
     const direction=swipeDirection ?? (slideIndex===1 ? -1 : 1);
@@ -481,7 +530,7 @@ function hideLens(){
   previewLens.classList.remove('visible');
 }
 function paintLens(){
-  if(!sampleMode || !gallery.matches(':hover')) return hideLens();
+  if(motionPaused || !sampleMode || !gallery.matches(':hover')) return hideLens();
   const slide=slides[slideIndex];
   const diameter=previewLens.offsetWidth;
   const scale=lensCanvas.width/diameter*2;
@@ -501,7 +550,7 @@ function paintLens(){
   lensFrame=requestAnimationFrame(paintLens);
 }
 gallery.addEventListener('pointermove',event=>{
-  if(event.pointerType==='touch' || !sampleMode)return;
+  if(motionPaused || event.pointerType==='touch' || !sampleMode)return;
   const rect=stage.getBoundingClientRect();
   lensX=event.clientX;
   lensY=event.clientY;
@@ -523,10 +572,26 @@ new MutationObserver(()=>{
   if(sampleMode)showSlide(0);
   else{clearTimeout(slideTimer);sampleVideos.forEach(video=>video.pause())}
 }).observe($('main'),{attributes:true,attributeFilter:['class']});
+const pauseMotionButton = $('#pauseMotion');
+pauseMotionButton.onclick = () => {
+  motionPaused = !motionPaused;
+  document.body.classList.toggle('motion-paused', motionPaused);
+  pauseMotionButton.textContent = motionPaused ? 'Resume site motion' : 'Pause site motion';
+  if (motionPaused) {
+    clearTimeout(slideTimer);
+    sampleVideos.forEach(video => video.pause());
+    slides.forEach(slide => slide.getAnimations().filter(animation => animation.id === 'slide-swipe').forEach(animation => animation.cancel()));
+    document.querySelectorAll('.header-binary-burst').forEach(burst => burst.remove());
+    hideLens();
+  } else if (sampleMode) {
+    showSlide(slideIndex);
+  }
+  pauseMotionButton.setAttribute('aria-pressed', String(motionPaused));
+};
 showSlide(0);
 rebuild();
 document.querySelector('main').addEventListener('click', event=>{
-  if(event.detail === 0 || event.clientY >= $('.privacy-banner').getBoundingClientRect().top ||
+  if(motionPaused || event.detail === 0 || event.clientY >= $('.privacy-banner').getBoundingClientRect().top ||
      event.target.closest('button, a, input, select, label')) return;
   const burst=document.createElement('span');
   burst.className='header-binary-burst';

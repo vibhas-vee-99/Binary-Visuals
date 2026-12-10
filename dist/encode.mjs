@@ -35,9 +35,10 @@ function frameRenderer(options) {
   return options.original ? originalPixels(options) : artwork(options);
 }
 
-import './source-ink.js';
+import './source-ink.js?v=d8f4adc514';
 import './ascii-mapping.js';
-export function artwork({w,h,cols,rows,chars,color,wave,brightness=1,sourceAspect=w/h,stageAspect=w/h}) {
+import './effects.js';
+export function artwork({w,h,cols,rows,chars,color,wave,brightness=1,sourceAspect=w/h,stageAspect=w/h,gamma=1,invert=false,depth=0,motionMode="horizontal"}) {
   const sampler=new OffscreenCanvas(cols,rows).getContext('2d',{willReadFrequently:true});
   const surface=new OffscreenCanvas(w,h);
   const ink=surface.getContext('2d',{alpha:false});
@@ -54,7 +55,7 @@ export function artwork({w,h,cols,rows,chars,color,wave,brightness=1,sourceAspec
     ctx.globalCompositeOperation='source-in'; ctx.fillRect(0,0,tile.width,tile.height);
     return {tile,char};
   });
-  const light=new Float32Array(cols*rows);
+  let light=new Float32Array(cols*rows);
   const histogram=new Uint32Array(256), tones=new Float32Array(256);
   const lowRank=Math.ceil(light.length*.01), highRank=Math.ceil(light.length*.99);
   const bins=new Uint8Array(light.length);
@@ -93,25 +94,34 @@ export function artwork({w,h,cols,rows,chars,color,wave,brightness=1,sourceAspec
       const blend=Math.min(.94,.54+Math.abs(delta));
       light[i]=reset ? current : light[i]+blend*delta;
     }
+    // Default tone settings can reuse the luminance buffer directly.
+    const effected=gamma===1 && !invert && depth===0
+      ? light
+      : asciiEffects.transform(light,cols,rows,gamma,invert,depth);
+    if(invert || depth){
+      for(let i=0;i<effected.length;i++)if(!pixels[i*4+3])effected[i]=0;
+    }
     firstFrame=false;
     ink.globalAlpha=1; ink.fillStyle='#000'; ink.fillRect(0,0,w,h);
     ink.font='600 '+(cellW*1.62)+'px monospace';
     ink.textAlign='center'; ink.textBaseline='middle';
-    for(let y=0;y<rows && glyphs.length;y++){
-      const travel=wave ? frame.timestamp*(1.8+(y%5)*.14) : 0;
-      const steps=Math.floor(travel), fraction=travel-steps;
-      for(let x=-1;x<cols;x++){
-        const col=Math.max(0,x), i=y*cols+col;
-        const l=light[i]+(light[y*cols+Math.min(cols-1,x+1)]-light[i])*fraction;
-        const neighbors=(light[col?i-1:i]+light[col+1<cols?i+1:i]+light[y?i-cols:i]+light[y+1<rows?i+cols:i])/4;
+    const vertical=motionMode!=='horizontal';
+    for(let y=vertical?-1:0;y<rows && glyphs.length;y++){
+      for(let x=vertical?0:-1;x<cols;x++){
+        const col=Math.max(0,x), row=Math.max(0,y), i=row*cols+col;
+        const travel=wave ? asciiEffects.travel(motionMode,x,y,frame.timestamp) : 0;
+        const steps=Math.floor(travel), fraction=travel-steps;
+        const next=vertical?Math.min(rows-1,row+1)*cols+col:row*cols+Math.min(cols-1,col+1);
+        const l=effected[i]+(effected[next]-effected[i])*fraction;
+        const neighbors=(effected[col?i-1:i]+effected[col+1<cols?i+1:i]+effected[row?i-cols:i]+effected[row+1<rows?i+cols:i])/4;
         const baseTone=Math.max(0,Math.min(1,l+.5*(l-neighbors)));
         if(baseTone<.025)continue;
         const tone=Math.min(1,baseTone*brightness);
         // A moving glyph keeps its identity. Only its opacity follows the video.
-        const seed=Math.imul(x-steps,73856093)^Math.imul(y,19349663);
+        const seed=Math.imul(x-(vertical?0:steps),73856093)^Math.imul(y-(vertical?steps:0),19349663);
         const glyph=wave ? glyphs[((seed^(seed>>>13))>>>0)%glyphs.length] : glyphs[palette.ramp[Math.round(tone*255)]];
-        ink.globalAlpha=tone;
-        const px=(x+.5+fraction)*cellW,py=(y+.5)*cellH;
+        ink.globalAlpha=tone*(wave && motionMode==='rain' ? asciiEffects.rain(col,y,rows,frame.timestamp) : 1);
+        const px=(x+.5+(vertical?0:fraction))*cellW,py=(y+.5+(vertical?fraction:0))*cellH;
         if(color==='source'){
           ink.fillStyle=sourceInk(pixels,4*i);
           ink.fillText(glyph.char,px,py,cellW*1.25);
@@ -136,7 +146,7 @@ export async function encodeFast(file,options,signal,progress) {
       video:{...(options.original ? {quality:QUALITY_HIGH} : {frameRate:15}),
         forceTranscode:true,processedWidth:options.w,processedHeight:options.h,
         process:frameRenderer(options)}});
-    if(!conversion.isValid || conversion.discardedTracks.length)throw Error('This browser cannot encode all tracks at this size. Try Preview size or another browser.');
+    if(!conversion.isValid || conversion.discardedTracks.length)throw Error('This browser cannot encode all tracks at this size. Try HD (720p) or another browser.');
     stop=()=>{conversion.cancel().catch(()=>{});};
     signal.addEventListener('abort',stop,{once:true});
     if(signal.aborted){stop();signal.throwIfAborted();}

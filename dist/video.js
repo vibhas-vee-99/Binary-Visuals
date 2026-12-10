@@ -4,7 +4,6 @@ const seek = $('#seek');
 const playButton = $('#play');
 const muteButton = $('#mute');
 const maxSeconds = 10 * 60;
-$('#resolution').value = '2160';
 let clip = null;
 let mediaFrame = 0;
 let pendingClip = null;
@@ -160,7 +159,6 @@ function stopClip() {
   clipFile = null;
   player.hidden = $('#skipControls').hidden = $('#videoActions').hidden = true;
   $('#videoView legend').textContent='Image view';
-  $('#exportSize').hidden=true;
   $('#videoView input[value="ascii"]').checked=true;
   $('#expand').hidden = false;
   $('#closeViewer').hidden = false;
@@ -231,7 +229,6 @@ function loadVideo(file){
     video.hidden = true;
     canvas.after(video);
     $('#videoView legend').textContent='Video view';
-    $('#exportSize').hidden = false;
     $('#videoView input[value="ascii"]').checked = true;
     updateDownloadLabel();
     $('#expand').hidden = true;
@@ -317,7 +314,7 @@ function clearExportCache() {
   cachedExport = null;
   exportStatus.textContent = '';
 }
-for (const control of [$('#chars'), $('#detail'), $('#textSize'), $('#brightness'), $('.palette'), motion, $('#resolution')]) {
+for (const control of [$('#chars'), $('#detail'), $('#textSize'), $('#brightness'), $('.palette'), motion, artMotion, $('#downloadResolution'), $('#gamma'), $('#invertLuma'), $('#textureDepth')]) {
   control.addEventListener('input', clearExportCache);
 }
 function jump(seconds) {
@@ -334,17 +331,19 @@ function downloadFile(file) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-function exportSettings(edge = Number($('#resolution').value)) {
-  const scale = edge ? Math.min(edge*16/9 / Math.max(clip.videoWidth,clip.videoHeight), edge / Math.min(clip.videoWidth,clip.videoHeight)) : canvas.width/clip.videoWidth;
+function exportSettings() {
+  // Bound the long and short edges for landscape and portrait exports.
+  const edge=Number($('#downloadResolution').value);
+  const scale=Math.min(edge*16/9/Math.max(clip.videoWidth,clip.videoHeight),edge/Math.min(clip.videoWidth,clip.videoHeight));
   const even = n => Math.max(2, Math.round(n/2)*2);
   const dimensions={w:even(clip.videoWidth*scale), h:even(clip.videoHeight*scale)};
   if(!clip.hidden)return {...dimensions,original:true,sourceWidth:clip.videoWidth,sourceHeight:clip.videoHeight};
   const stageAspect=width/height, sourceAspect=clip.videoWidth/clip.videoHeight;
   return {w:dimensions.w,h:even(dimensions.w/stageAspect),sourceAspect,stageAspect,cols:sample.width,rows:sample.height,
-    chars:$('#chars').value, color:inkColor, brightness:Number($('#brightness').value)/100, wave:motion.checked};
+    chars:$('#chars').value, color:inkColor, brightness:Number($('#brightness').value) * 0.08, wave:motion.checked,motionMode:artMotion.value,gamma:Number($('#gamma').value),invert:$('#invertLuma').checked,depth:Number($('#textureDepth').value)/100};
 }
 downloadButton.onclick = exportClip;
-function backgroundEncode(file, options, fallback, signal, onProgress) {
+function backgroundEncode(file, options, signal, onProgress) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const worker = new Worker('./encode-worker.mjs', {type:'module'});
@@ -361,7 +360,7 @@ function backgroundEncode(file, options, fallback, signal, onProgress) {
       else if (data.blob) finish(resolve, data);
       else onProgress(data);
     };
-    worker.postMessage({file, options, fallback});
+    worker.postMessage({file, options});
   });
 }
 async function exportClip() {
@@ -371,19 +370,20 @@ async function exportClip() {
   if (cachedExport?.key===key) { downloadFile(cachedExport.file); return; }
   const video=clip, controller=new AbortController();
   const filename=$('#source').textContent.replace(/\.[^.]+$/, '');
+  const resumePlayback=!video.paused;
+  video.pause();
   activeExport=controller;
   downloadButton.textContent='Cancel export';
-  const fallback=$('#resolution').value==='2160' ? exportSettings(1080) : null;
   try {
     exportStatus.textContent='Preparing export…';
     const fileToEncode=clipFile;
     let blob, size;
     try {
-      ({blob,size}=await backgroundEncode(fileToEncode,options,fallback,controller.signal,
+      ({blob,size}=await backgroundEncode(fileToEncode,options,controller.signal,
         data=>{ exportStatus.textContent='Encoding '+data.size+' · '+data.percent+'%'; }));
     } catch {
       controller.signal.throwIfAborted();
-      const settings=fallback || options;
+      const settings=options;
       size=settings.w+'×'+settings.h;
       const {encodeVideo}=await import('./encode.mjs');
       blob=await encodeVideo(fileToEncode,settings,controller.signal,(percent,realtime)=>{
@@ -400,6 +400,7 @@ async function exportClip() {
     if(clip===video) exportStatus.textContent=controller.signal.aborted?'Export canceled.':('Export failed. '+error.message);
   } finally {
     activeExport=null;
+    if(resumePlayback && clip===video) video.play().catch(()=>{});
     updateDownloadLabel();
   }
 }

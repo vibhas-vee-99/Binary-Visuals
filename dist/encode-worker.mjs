@@ -1,15 +1,12 @@
 import {encodeFast} from './encode.mjs';
 
-self.onmessage = async ({data: {file, options, fallback}}) => {
-  for (const settings of [options, fallback].filter(Boolean)) {
-    const size = settings.w + '×' + settings.h;
-    try {
-      const blob = await encodeFast(file, settings, new AbortController().signal,
-        percent => self.postMessage({percent, size}));
-      self.postMessage({blob, size});
-      return;
-    } catch (error) {
-      if (settings === (fallback || options)) self.postMessage({error: error.message});
-    }
+self.onmessage = async ({data: {file, options}}) => {
+  const size = options.w + '×' + options.h;
+  try {
+    const blob = await encodeFast(file, options, new AbortController().signal,
+      percent => self.postMessage({percent, size}));
+    self.postMessage({blob, size});
+  } catch (error) {
+    self.postMessage({error: error.message});
   }
 };
